@@ -69,6 +69,7 @@ function name. Bayesian settings are optional extras.</p>
 <span>  prior <span class="op">=</span> <span class="fu"><a href="bm_prior.html">bm_prior</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  link <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"none"</span>, <span class="st">"shared"</span><span class="op">)</span>,</span>
 <span>  shrinkage <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"joint"</span>, <span class="st">"none"</span>, <span class="st">"hierarchical"</span><span class="op">)</span>,</span>
+<span>  joint_link <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"estimated"</span>, <span class="st">"none"</span><span class="op">)</span>,</span>
 <span>  exposure <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  hierarchical_reference <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"median"</span><span class="op">)</span>,</span>
 <span>  hierarchical_variance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"vb"</span>, <span class="st">"plugin"</span>, <span class="st">"estimated"</span><span class="op">)</span>,</span>
@@ -179,6 +180,19 @@ mass at the reference, so <code>lfsr</code> controls sign errors, not point
 nulls. Does not support <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">ordered()</a></code> or <code>link = "shared"</code> yet;
 thresholds are not used.</p></li>
 </ul></dd>
+
+
+<dt id="arg-joint-link">joint_link<a class="anchor" aria-label="anchor" href="#arg-joint-link"></a></dt>
+<dd><p>With <code>shrinkage = "joint"</code>, the link between the
+abundance and the prevalence effects of the exposure:</p><ul><li><p><code>"estimated"</code> (default): <code>u_A = lambda * u_P + e</code>, with one <code>lambda</code>
+per exposure column estimated from all features. The abundance data
+then also inform the prevalence effects, and the other way round.</p></li>
+<li><p><code>"none"</code>: <code>lambda = 0</code>, so <code>u_A = e</code>. Both parts are still fitted
+together in one INLA model, with the same priors, residual variances
+and sharing of <code>e</code> across features, but neither part's effects depend
+on the other's data. Useful to measure what the link adds.</p></li>
+</ul><p>Not used by the other <code>shrinkage</code> options, whose parts are always
+separate.</p></dd>
 
 
 <dt id="arg-exposure">exposure<a class="anchor" aria-label="anchor" href="#arg-exposure"></a></dt>
@@ -310,8 +324,8 @@ compatibility but not used yet; a warning lists them.</p></dd>
     <p>An object of class <code>bayome</code>: a list with <code>results</code> (one row per
 feature, coefficient and model part), <code>fits</code> (INLA fits if
 <code>save_models = TRUE</code>), <code>lambda</code> (the estimated prevalence-abundance
-links, one per coefficient, with <code>shrinkage = "joint"</code>; otherwise
-<code>NULL</code>), the processed <code>data</code> and <code>metadata</code>, the INLA
+links, one per coefficient, with <code>shrinkage = "joint"</code>, all 0 with
+<code>joint_link = "none"</code>; otherwise <code>NULL</code>), the processed <code>data</code> and <code>metadata</code>, the INLA
 <code>model</code> specification and the <code>settings</code>. Results columns follow
 MaAsLin3 (<code>feature</code>, <code>metadata</code>, <code>value</code>, <code>name</code>, <code>coef</code>, <code>stderr</code>,
 <code>qval_individual</code>, <code>qval_joint</code>, <code>error</code>, <code>model</code>, <code>N</code>, <code>N_not_zero</code>):

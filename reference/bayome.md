@@ -31,6 +31,7 @@ bayome(
   prior = bm_prior(),
   link = c("none", "shared"),
   shrinkage = c("joint", "none", "hierarchical"),
+  joint_link = c("estimated", "none"),
   exposure = NULL,
   hierarchical_reference = c("mean", "median"),
   hierarchical_variance = c("vb", "plugin", "estimated"),
@@ -147,6 +148,23 @@ bayome(
     nulls. Does not support
     [`ordered()`](https://rdrr.io/r/base/factor.html) or
     `link = "shared"` yet; thresholds are not used.
+
+- joint_link:
+
+  With `shrinkage = "joint"`, the link between the abundance and the
+  prevalence effects of the exposure:
+
+  - `"estimated"` (default): `u_A = lambda * u_P + e`, with one `lambda`
+    per exposure column estimated from all features. The abundance data
+    then also inform the prevalence effects, and the other way round.
+
+  - `"none"`: `lambda = 0`, so `u_A = e`. Both parts are still fitted
+    together in one INLA model, with the same priors, residual variances
+    and sharing of `e` across features, but neither part's effects
+    depend on the other's data. Useful to measure what the link adds.
+
+  Not used by the other `shrinkage` options, whose parts are always
+  separate.
 
 - exposure:
 
@@ -291,20 +309,20 @@ bayome(
 An object of class `bayome`: a list with `results` (one row per feature,
 coefficient and model part), `fits` (INLA fits if `save_models = TRUE`),
 `lambda` (the estimated prevalence-abundance links, one per coefficient,
-with `shrinkage = "joint"`; otherwise `NULL`), the processed `data` and
-`metadata`, the INLA `model` specification and the `settings`. Results
-columns follow MaAsLin3 (`feature`, `metadata`, `value`, `name`, `coef`,
-`stderr`, `qval_individual`, `qval_joint`, `error`, `model`, `N`,
-`N_not_zero`): `coef` and `stderr` are the posterior mean and standard
-deviation, and the q-values follow `selection` (Benjamini-Hochberg on
-`2 * lfsr` by default). With `shrinkage = "joint"` and
-`save_models = TRUE`, the fit is in `fits$joint`, with the estimated
-links in `attr(fits$joint, "bm_lambda")`. Extra columns: `lower_95`,
-`upper_95` (95% credible interval), `prob_positive` (posterior
-probability that the effect is positive), `lfsr` and `lfsr_joint` (local
-false sign rates) and `null_hypothesis` (the posterior mean of the
-median used as reference; 0 when the coefficient was compared with
-zero).
+with `shrinkage = "joint"`, all 0 with `joint_link = "none"`; otherwise
+`NULL`), the processed `data` and `metadata`, the INLA `model`
+specification and the `settings`. Results columns follow MaAsLin3
+(`feature`, `metadata`, `value`, `name`, `coef`, `stderr`,
+`qval_individual`, `qval_joint`, `error`, `model`, `N`, `N_not_zero`):
+`coef` and `stderr` are the posterior mean and standard deviation, and
+the q-values follow `selection` (Benjamini-Hochberg on `2 * lfsr` by
+default). With `shrinkage = "joint"` and `save_models = TRUE`, the fit
+is in `fits$joint`, with the estimated links in
+`attr(fits$joint, "bm_lambda")`. Extra columns: `lower_95`, `upper_95`
+(95% credible interval), `prob_positive` (posterior probability that the
+effect is positive), `lfsr` and `lfsr_joint` (local false sign rates)
+and `null_hypothesis` (the posterior mean of the median used as
+reference; 0 when the coefficient was compared with zero).
 
 ## Details
 
