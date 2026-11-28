@@ -54,3 +54,4 @@ data-raw/*_info.txt
 # Vignette build output
 vignettes/*.R
 inst/doc/
+benchmarks/out/

@@ -17,7 +17,9 @@
 #   g_jl   ~ N(0, 1 / prec_adj)    adjustment effects, one per feature and
 #                                  part, fixed prior: no pooling, no link and
 #                                  no hyperparameters
-#   sigma2_j                       "vb" updates with a common Inv-chi2 prior
+#   sigma2_j                       "vb" updates with a common Inv-chi2(d0, s0^2)
+#                                  prior: fixed by bm_prior(residual = ) or,
+#                                  by default, estimated from all features
 # Hyperparameters: lambda_k and tau_k per exposure column, plus the
 # variances of the formula's random effects.
 # Random effects of the formula (e.g. (1 | subject)) get one copy per part,
@@ -71,7 +73,7 @@
   resp[seq_len(NP), 1] <- prev$y
   resp[NP + seq_len(NA_), 2] <- abun$y
 
-  stack <- list(Y = resp, intP = isP, intA = isA,
+  stack <- list(Y = resp,
                 itP = rows$j, witP = isP, itA = rows$j, witA = isA,
                 .bm_rep = rows$j)
   hyper <- prior$hyper
@@ -80,10 +82,13 @@
   hyper$beta <- list(beta = list(prior = "normal", param = c(0, 1)))
   adj_prec <- if (is.null(prior$fixed$adjustment)) 1 / 2.5^2 else prior$fixed$adjustment
   hyper$adj <- list(prec = list(initial = log(adj_prec), fixed = TRUE))
-  rhs <- c("-1", "intP", "intA",
+  # Intercepts: one free intercept per feature and part (iid with a fixed,
+  # very small precision), and no common intercept, which would not be
+  # identified next to them.
+  rhs <- c("-1",
            sprintf("f(itP, witP, model = \"iid\", n = %d, hyper = .bm_hyper$strata)", J),
            sprintf("f(itA, witA, model = \"iid\", n = %d, hyper = .bm_hyper$strata)", J))
-  prec <- list(intP = 0, intA = 0)
+  prec <- list()
   link_on <- ok_prev[rows$j]
   for (k in seq_len(K)) {
     x <- X[rows$i, coef_cols[k]]
@@ -165,7 +170,8 @@
   # hyperparameters are well estimated and integrating over them changes the
   # results little but costs a fit per integration point.
   final_strategy <- if (control$int_strategy == "auto") "eb" else control$int_strategy
-  prec_j <- 1 / .bm_initial_variances(abun$y, X[abun$i, , drop = FALSE], abun$j, J)
+  prec_j <- 1 / .bm_initial_variances(abun$y, X[abun$i, , drop = FALSE], abun$j, J,
+                                      prior$residual)
   vb_iter <- 0
   theta <- NULL
   seconds <- numeric()
@@ -188,7 +194,7 @@
     ss <- as.vector(tapply((abun$y - lp$mean)^2 + lp$sd^2,
                            factor(abun$j, levels = seq_len(J)), sum))
     has <- n_j > 0
-    mom <- .bm_moderate_variances(ss[has] / n_j[has], n_j[has])
+    mom <- .bm_moderate_variances(ss[has] / n_j[has], n_j[has], prior$residual)
     new <- prec_j
     new[has] <- if (is.finite(mom$d0)) (mom$d0 + n_j[has]) / (mom$d0 * mom$s02 + ss[has]) else
       1 / mom$s02
@@ -305,8 +311,9 @@
 # the fixed effects, moderated towards a common value as in limma (features
 # with too few samples get the common value). Random effects are ignored,
 # so the values are somewhat too large, but much closer than one global
-# variance, which also absorbs the differences between feature means.
-.bm_initial_variances <- function(y, X, j, J) {
+# variance, which also absorbs the differences between feature means. With
+# a fixed prior (`residual` from bm_prior()), that prior is used instead.
+.bm_initial_variances <- function(y, X, j, J, residual = NULL) {
   s2 <- rep(NA_real_, J)
   d <- rep(0, J)
   for (k in seq_len(J)) {
@@ -317,8 +324,10 @@
     if (d[k] > 0) s2[k] <- sum(qr.resid(q, y[i])^2) / d[k]
   }
   ok <- is.finite(s2) & s2 > 0 & d > 0
-  if (!any(ok)) return(rep(stats::var(y), J))
-  mom <- .bm_moderate_variances(s2[ok], d[ok])
+  if (!any(ok)) {
+    return(rep(if (is.null(residual)) stats::var(y) else residual[[2]], J))
+  }
+  mom <- .bm_moderate_variances(s2[ok], d[ok], residual)
   out <- rep(mom$s02, J)
   if (is.finite(mom$d0)) {
     out[ok] <- (mom$d0 * mom$s02 + d[ok] * s2[ok]) / (mom$d0 + d[ok])

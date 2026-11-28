@@ -222,6 +222,36 @@ test_that("moment estimator recovers a common variance prior", {
   expect_identical(.bm_moderate_variances(rep(1, 50), rep(10, 50))$d0, Inf)
 })
 
+test_that("bm_prior(residual = ) fixes the residual variance prior", {
+  expect_null(bm_prior()$residual)
+  expect_equal(bm_prior(residual = c(3, 1))$residual, c(d0 = 3, s0_2 = 1))
+  expect_error(bm_prior(residual = 1), "residual")
+  expect_error(bm_prior(residual = c(3, -1)), "residual")
+  expect_error(bm_prior(residual = c(Inf, 1)), "residual")
+  m <- .bm_moderate_variances(c(0.1, 5, 2), c(10, 10, 10), fixed = c(d0 = 3, s0_2 = 1))
+  expect_equal(m, list(d0 = 3, s02 = 1))
+})
+
+test_that("a fixed residual prior is used by the joint and hierarchical vb", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 6)
+  # A very strong prior pulls every residual variance to s0_2.
+  pr <- bm_prior(residual = c(1e6, 0.3))
+  set.seed(3)
+  fj <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+               prior = pr, save_models = TRUE, verbosity = "quiet")
+  vj <- attr(fj$fits$joint, "bm_residual_variance")
+  expect_equal(unname(vj), rep(0.3, length(vj)), tolerance = 1e-3)
+  expect_equal(attr(fj$fits$joint, "bm_vb")$d0, 1e6)
+  set.seed(3)
+  fh <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+               shrinkage = "hierarchical", hierarchical_variance = "vb",
+               evaluate_only = "abundance", prior = pr,
+               save_models = TRUE, verbosity = "quiet")
+  vh <- attr(fh$fits$abundance, "bm_residual_variance")
+  expect_equal(unname(vh), rep(0.3, length(vh)), tolerance = 1e-3)
+})
+
 test_that("joint model links abundance to prevalence and returns both parts", {
   skip_if_not_installed("INLA")
   s <- sim_hurdle(J = 6)

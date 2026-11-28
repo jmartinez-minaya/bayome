@@ -63,9 +63,10 @@
   long <- do.call(rbind, rows)
   N <- nrow(long)
 
-  # Feature-specific intercepts: iid with fixed, very small precision.
+  # Feature-specific intercepts: iid with fixed, very small precision, and no
+  # common intercept, which would not be identified next to them.
   stack <- list(Y = long$.y, .bm_feat = long$.j, .bm_feat_rep = long$.j)
-  rhs <- c("1", "f(.bm_feat, model = \"iid\", hyper = .bm_hyper$strata)")
+  rhs <- c("-1", sprintf("f(.bm_feat, model = \"iid\", n = %d, hyper = .bm_hyper$strata)", J))
   coef_cols <- setdiff(colnames(X), "(Intercept)")
   safe <- make.unique(gsub("[^A-Za-z0-9_]", "_", coef_cols))
   b_names <- paste0(".bm_b_", safe)
@@ -121,8 +122,8 @@
     # with INLA. Given q(sigma2_j), INLA fits everything else with the
     # Gaussian precision fixed at 1 and `scale` = E[1 / sigma2_j]. Given the
     # INLA fit, each sigma2_j has a conjugate scaled-Inv-chi2 update with a
-    # common prior Inv-chi2(d0, s0^2) whose parameters are estimated from all
-    # features (empirical Bayes, as in limma):
+    # common prior Inv-chi2(d0, s0^2), fixed by bm_prior(residual = ) or, by
+    # default, estimated from all features (empirical Bayes, as in limma):
     #   E[1 / sigma2_j] = (d0 + n_j) / (d0 * s0^2 + SS_j),
     #   SS_j = sum_i [(y_ij - E eta_ij)^2 + Var eta_ij].
     n_j <- tabulate(long$.j, nbins = J)
@@ -141,7 +142,7 @@
       lp <- fit$summary.linear.predictor[seq_len(N), ]
       ss <- as.vector(tapply((long$.y - lp$mean)^2 + lp$sd^2,
                              factor(long$.j, levels = seq_len(J)), sum))
-      mom <- .bm_moderate_variances(ss / n_j, n_j)
+      mom <- .bm_moderate_variances(ss / n_j, n_j, prior$residual)
       prec_new <- if (is.finite(mom$d0)) {
         (mom$d0 + n_j) / (mom$d0 * mom$s02 + ss)
       } else {
@@ -235,10 +236,13 @@
   list(results = do.call(rbind, out), fit = fit)
 }
 
-# Method-of-moments estimate of a common scaled-Inv-chi2(d0, s0^2) prior for
-# variances s2 with degrees of freedom d (limma's fitFDist, without the
-# robust and trend options). d0 = Inf means all variances are equal.
-.bm_moderate_variances <- function(s2, d) {
+# Common scaled-Inv-chi2(d0, s0^2) prior for variances s2 with degrees of
+# freedom d. With `fixed` = c(d0, s0_2) (from bm_prior(residual = )), that
+# prior is returned as is. Otherwise it is estimated by the method of moments
+# (limma's fitFDist, without the robust and trend options); d0 = Inf means
+# all variances are equal.
+.bm_moderate_variances <- function(s2, d, fixed = NULL) {
+  if (!is.null(fixed)) return(list(d0 = fixed[[1]], s02 = fixed[[2]]))
   ok <- is.finite(s2) & s2 > 0 & d > 0
   s2 <- s2[ok]
   d <- d[ok]

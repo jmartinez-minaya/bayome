@@ -10,7 +10,8 @@ bm_prior(
   strata_log_prec = -10,
   fixed_sd_prevalence = 2.5,
   fixed_sd_abundance = 10,
-  adjustment_sd = 2.5
+  adjustment_sd = 2.5,
+  residual = NULL
 )
 }
 \arguments{
@@ -38,12 +39,30 @@ adjustment covariate on each feature (the covariates that are not the
 log-odds for prevalence, log2 for abundance. These effects are not
 shared across features, so the prior is fixed; the default, 2.5, is
 weakly informative for standardised covariates.}
+
+\item{residual}{Prior of the residual variances of the abundance part,
+one per feature, \code{sigma2_j ~ scaled-Inv-chi2(d0, s0^2)}, used by the
+\code{"vb"} updates (\code{shrinkage = "joint"}, and \code{"hierarchical"} with
+\code{hierarchical_variance = "vb"}):
+\itemize{
+\item \code{NULL} (default): \code{d0} and \code{s0^2} are estimated from all features by
+the method of moments, as in limma (empirical Bayes). The variances
+are shrunk towards a common value as much as the features resemble
+each other.
+\item \code{c(d0, s0_2)}: fixed prior with \code{d0} degrees of freedom and scale
+\code{s0_2}, on the scale of the transformed abundance (log2 by default:
+\code{s0_2 = 1} is a residual sd of one two-fold change). \code{d0} is the
+weight of the prior in observations: small values (1 to 3) leave each
+feature with almost its own variance; large values pull every
+variance towards \code{s0_2}.
+}}
 }
 \value{
 An object of class \code{bm_prior}: a list with \code{hyper} (the \code{hyper}
-lists passed to INLA's \code{f()}) and \code{fixed} (prior precisions of the
+lists passed to INLA's \code{f()}), \code{fixed} (prior precisions of the
 fixed effects for the \code{prevalence} and \code{abundance} parts, and of the
-per-feature \code{adjustment} effects).
+per-feature \code{adjustment} effects) and \code{residual} (\code{NULL} or
+\code{c(d0 = , s0_2 = )}).
 }
 \description{
 Collects the priors used by bayome. Precisions of random effects and of
@@ -52,4 +71,5 @@ Collects the priors used by bayome. Precisions of random effects and of
 }
 \examples{
 bm_prior(random = c(0.5, 0.01))
+bm_prior(residual = c(3, 1))
 }
