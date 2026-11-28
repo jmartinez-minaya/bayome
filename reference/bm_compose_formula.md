@@ -33,5 +33,5 @@ A one-sided formula.
 bm_compose_formula(fixed_effects = c("diagnosis", "age"),
                    random_effects = "subject")
 #> ~diagnosis + age + (1 | subject)
-#> <environment: 0x64fab690d850>
+#> <environment: 0x5c3ecce78ee8>
 ```

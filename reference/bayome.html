@@ -243,7 +243,9 @@ only the posterior mode of the hyperparameters, much faster with many of
 them). With <code>shrinkage = "joint"</code>, <code>"auto"</code> means <code>"eb"</code>: the model has
 several hyperparameters per coefficient, well estimated from all
 features, and integrating over them (<code>"ccd"</code>) changes the results little
-but makes the final fit several times slower. Otherwise it applies to
+but makes the final fit several times slower. With <code>"eb"</code>, once the
+<code>"vb"</code> residual variances have converged the last <code>"vb"</code> fit is used as
+the final fit, with no extra INLA run. Otherwise it applies to
 the hierarchical fits and to <code>hierarchical_variance = "estimated"</code>.</p></dd>
 
 
@@ -270,8 +272,10 @@ interval describe <code>coef - median</code> instead of the raw coefficient.</p>
 
 <dt id="arg-n-draws">n_draws<a class="anchor" aria-label="anchor" href="#arg-n-draws"></a></dt>
 <dd><p>Number of posterior draws per coefficient used for the
-median comparison (at most 1000 joint samples for <code>"joint"</code> and
-<code>"hierarchical"</code>).</p></dd>
+median comparison (at most 1000 joint draws for <code>"joint"</code> and
+<code>"hierarchical"</code>, taken from INLA's Gaussian approximation of the
+latent field; their other summaries are computed exactly from it,
+without draws).</p></dd>
 
 
 <dt id="arg-selection">selection<a class="anchor" aria-label="anchor" href="#arg-selection"></a></dt>
@@ -310,7 +314,7 @@ rate). Too liberal when many features have no effect.</p></li>
 <dt id="arg-verbosity">verbosity<a class="anchor" aria-label="anchor" href="#arg-verbosity"></a></dt>
 <dd><p><code>"FINEST"</code>, <code>"DEBUG"</code> or <code>"INFO"</code> print progress (with
 <code>shrinkage = "joint"</code>, also each <code>"vb"</code> iteration with its time, the
-final fit and the posterior sampling); any other value, such as
+final fit and the posterior summaries); any other value, such as
 <code>"WARN"</code>, is quiet.</p></dd>
 
 

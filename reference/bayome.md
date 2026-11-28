@@ -223,9 +223,10 @@ bayome(
   With `shrinkage = "joint"`, `"auto"` means `"eb"`: the model has
   several hyperparameters per coefficient, well estimated from all
   features, and integrating over them (`"ccd"`) changes the results
-  little but makes the final fit several times slower. Otherwise it
-  applies to the hierarchical fits and to
-  `hierarchical_variance = "estimated"`.
+  little but makes the final fit several times slower. With `"eb"`, once
+  the `"vb"` residual variances have converged the last `"vb"` fit is
+  used as the final fit, with no extra INLA run. Otherwise it applies to
+  the hierarchical fits and to `hierarchical_variance = "estimated"`.
 
 - median_comparison_abundance, median_comparison_prevalence:
 
@@ -253,8 +254,10 @@ bayome(
 - n_draws:
 
   Number of posterior draws per coefficient used for the median
-  comparison (at most 1000 joint samples for `"joint"` and
-  `"hierarchical"`).
+  comparison (at most 1000 joint draws for `"joint"` and
+  `"hierarchical"`, taken from INLA's Gaussian approximation of the
+  latent field; their other summaries are computed exactly from it,
+  without draws).
 
 - selection:
 
@@ -296,7 +299,7 @@ bayome(
 
   `"FINEST"`, `"DEBUG"` or `"INFO"` print progress (with
   `shrinkage = "joint"`, also each `"vb"` iteration with its time, the
-  final fit and the posterior sampling); any other value, such as
+  final fit and the posterior summaries); any other value, such as
   `"WARN"`, is quiet.
 
 - ...:
