@@ -68,6 +68,18 @@
 #'     mass at the reference, so `lfsr` controls sign errors, not point
 #'     nulls. Does not support `ordered()` or `link = "shared"` yet;
 #'     thresholds are not used.
+#' @param joint_link With `shrinkage = "joint"`, the link between the
+#'   abundance and the prevalence effects of the exposure:
+#'   * `"estimated"` (default): `u_A = lambda * u_P + e`, with one `lambda`
+#'     per exposure column estimated from all features. The abundance data
+#'     then also inform the prevalence effects, and the other way round.
+#'   * `"none"`: `lambda = 0`, so `u_A = e`. Both parts are still fitted
+#'     together in one INLA model, with the same priors, residual variances
+#'     and sharing of `e` across features, but neither part's effects depend
+#'     on the other's data. Useful to measure what the link adds.
+#'
+#'   Not used by the other `shrinkage` options, whose parts are always
+#'   separate.
 #' @param exposure With `shrinkage = "joint"`, the variable(s) of interest:
 #'   names of fixed-effect variables of the formula (for example
 #'   `"diagnosis"`). Their coefficients get the full joint structure (link
@@ -156,8 +168,8 @@
 #' @return An object of class `bayome`: a list with `results` (one row per
 #'   feature, coefficient and model part), `fits` (INLA fits if
 #'   `save_models = TRUE`), `lambda` (the estimated prevalence-abundance
-#'   links, one per coefficient, with `shrinkage = "joint"`; otherwise
-#'   `NULL`), the processed `data` and `metadata`, the INLA
+#'   links, one per coefficient, with `shrinkage = "joint"`, all 0 with
+#'   `joint_link = "none"`; otherwise `NULL`), the processed `data` and `metadata`, the INLA
 #'   `model` specification and the `settings`. Results columns follow
 #'   MaAsLin3 (`feature`, `metadata`, `value`, `name`, `coef`, `stderr`,
 #'   `qval_individual`, `qval_joint`, `error`, `model`, `N`, `N_not_zero`):
@@ -211,6 +223,7 @@ bayome <- function(input_data,
                      prior = bm_prior(),
                      link = c("none", "shared"),
                      shrinkage = c("joint", "none", "hierarchical"),
+                     joint_link = c("estimated", "none"),
                      exposure = NULL,
                      hierarchical_reference = c("mean", "median"),
                      hierarchical_variance = c("vb", "plugin", "estimated"),
@@ -237,6 +250,7 @@ bayome <- function(input_data,
   transform <- match.arg(transform)
   link <- match.arg(link)
   shrinkage <- match.arg(shrinkage)
+  joint_link <- match.arg(joint_link)
   selection <- match.arg(selection)
   hierarchical_reference <- match.arg(hierarchical_reference)
   hierarchical_variance <- match.arg(hierarchical_variance)
@@ -364,7 +378,8 @@ bayome <- function(input_data,
       jf <- tryCatch(
         .bm_fit_joint(features, ok_prev, ok_abun, model, design_full, prior,
                       compare, subtract_median, control,
-                      n_draws = min(n_draws, 1000), exposure_cols = exposure_cols),
+                      n_draws = min(n_draws, 1000), exposure_cols = exposure_cols,
+                      estimate_link = joint_link == "estimated"),
         error = function(e) conditionMessage(e))
       if (is.character(jf)) {
         for (j in which(ok_prev | ok_abun)) {
@@ -378,8 +393,13 @@ bayome <- function(input_data,
         pieces[[length(pieces) + 1]] <- jf$results
         if (save_models) fits$joint <- jf$fit
         lambda <- jf$lambda
-        say(sprintf("Prevalence-abundance link (lambda): %s",
-                    paste(sprintf("%s = %.2f", names(jf$lambda), jf$lambda), collapse = ", ")))
+        if (joint_link == "estimated") {
+          say(sprintf("Prevalence-abundance link (lambda): %s",
+                      paste(sprintf("%s = %.2f", names(jf$lambda), jf$lambda),
+                            collapse = ", ")))
+        } else {
+          say("Prevalence-abundance link switched off (joint_link = \"none\"): lambda = 0.")
+        }
       }
     }
     pieces <- lapply(pieces, function(p) {
@@ -502,7 +522,8 @@ bayome <- function(input_data,
         min_variance = min_variance, max_significance = max_significance,
         normalization = normalization, transform = transform,
         standardize = standardize, evaluate_only = evaluate_only,
-        prior = prior, link = link, shrinkage = shrinkage, exposure = exposure,
+        prior = prior, link = link, shrinkage = shrinkage, joint_link = joint_link,
+        exposure = exposure,
         hierarchical_reference = hierarchical_reference,
         hierarchical_variance = hierarchical_variance, int_strategy = int_strategy,
         median_comparison_abundance = median_comparison_abundance,

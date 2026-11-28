@@ -339,3 +339,32 @@ test_that("q-values are computed separately for each coefficient", {
   expect_gt(sum(pooled[ix] <= 0.1), 0)
   expect_equal(bh$qval_joint[ix], bh$qval_individual[ix])
 })
+
+test_that("joint_link = \"none\" fixes lambda at 0 and decouples the parts", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 6)
+  set.seed(5)
+  f0 <- bayome(s$counts, s$meta, formula = ~ diagnosis, joint_link = "none",
+               n_draws = 1000, save_models = TRUE, verbosity = "quiet")
+  expect_equal(unname(f0$lambda), 0)
+  expect_false(any(grepl("dPc_", rownames(f0$fits$joint$summary.hyperpar))))
+  expect_identical(f0$settings$joint_link, "none")
+  expect_true(all(is.finite(f0$results$lfsr)))
+  # Changing only the non-zero abundances leaves presence/absence, and so the
+  # prevalence effects, unchanged when the parts are not linked.
+  set.seed(6)
+  c2 <- s$counts
+  nz <- c2 > 0
+  c2[nz] <- round(c2[nz] * exp(rnorm(sum(nz), 0, 1))) + 1
+  set.seed(5)
+  f1 <- bayome(c2, s$meta, formula = ~ diagnosis, joint_link = "none",
+               n_draws = 1000, verbosity = "quiet")
+  p0 <- f0$results[f0$results$model == "prevalence", ]
+  p1 <- f1$results[f1$results$model == "prevalence", ]
+  p1 <- p1[match(p0$feature, p1$feature), ]
+  expect_lt(max(abs(p0$coef - p1$coef) / p0$stderr), 0.25)
+  # With the link estimated, the joint model has the lambda hyperparameter.
+  fl <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+               save_models = TRUE, verbosity = "quiet")
+  expect_true(any(grepl("dPc_", rownames(fl$fits$joint$summary.hyperpar))))
+})

@@ -28,6 +28,7 @@ bayome(
   prior = bm_prior(),
   link = c("none", "shared"),
   shrinkage = c("joint", "none", "hierarchical"),
+  joint_link = c("estimated", "none"),
   exposure = NULL,
   hierarchical_reference = c("mean", "median"),
   hierarchical_variance = c("vb", "plugin", "estimated"),
@@ -109,6 +110,21 @@ mass at the reference, so \code{lfsr} controls sign errors, not point
 nulls. Does not support \code{ordered()} or \code{link = "shared"} yet;
 thresholds are not used.
 }}
+
+\item{joint_link}{With \code{shrinkage = "joint"}, the link between the
+abundance and the prevalence effects of the exposure:
+\itemize{
+\item \code{"estimated"} (default): \code{u_A = lambda * u_P + e}, with one \code{lambda}
+per exposure column estimated from all features. The abundance data
+then also inform the prevalence effects, and the other way round.
+\item \code{"none"}: \code{lambda = 0}, so \code{u_A = e}. Both parts are still fitted
+together in one INLA model, with the same priors, residual variances
+and sharing of \code{e} across features, but neither part's effects depend
+on the other's data. Useful to measure what the link adds.
+}
+
+Not used by the other \code{shrinkage} options, whose parts are always
+separate.}
 
 \item{exposure}{With \code{shrinkage = "joint"}, the variable(s) of interest:
 names of fixed-effect variables of the formula (for example
@@ -216,8 +232,8 @@ compatibility but not used yet; a warning lists them.}
 An object of class \code{bayome}: a list with \code{results} (one row per
 feature, coefficient and model part), \code{fits} (INLA fits if
 \code{save_models = TRUE}), \code{lambda} (the estimated prevalence-abundance
-links, one per coefficient, with \code{shrinkage = "joint"}; otherwise
-\code{NULL}), the processed \code{data} and \code{metadata}, the INLA
+links, one per coefficient, with \code{shrinkage = "joint"}, all 0 with
+\code{joint_link = "none"}; otherwise \code{NULL}), the processed \code{data} and \code{metadata}, the INLA
 \code{model} specification and the \code{settings}. Results columns follow
 MaAsLin3 (\code{feature}, \code{metadata}, \code{value}, \code{name}, \code{coef}, \code{stderr},
 \code{qval_individual}, \code{qval_joint}, \code{error}, \code{model}, \code{N}, \code{N_not_zero}):

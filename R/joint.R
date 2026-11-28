@@ -13,7 +13,8 @@
 #   u_jk^P ~ N(0, 1 / prec_prev)   fixed, weakly informative: no pooling
 #   e_jk   ~ N(0, 1 / tau_k)       pooled across features (PC prior on tau_k)
 #   lambda_k                       one per exposure column, N(0, 1) prior
-#                                  (INLA `copy` of the prevalence effect)
+#                                  (INLA `copy` of the prevalence effect);
+#                                  fixed at 0 with joint_link = "none"
 #   g_jl   ~ N(0, 1 / prec_adj)    adjustment effects, one per feature and
 #                                  part, fixed prior: no pooling, no link and
 #                                  no hyperparameters
@@ -34,7 +35,7 @@
 
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design_full, prior,
                           compare, subtract_median, control, n_draws = 1000,
-                          exposure_cols = NULL) {
+                          exposure_cols = NULL, estimate_link = TRUE) {
   if (any(model$terms$type == "ordered")) {
     stop("ordered() is not supported yet with shrinkage = \"joint\".", call. = FALSE)
   }
@@ -110,8 +111,6 @@
     stack[[paste0("muA_", s)]] <- x * isA
     stack[[paste0("dP_", s)]] <- rows$j
     stack[[paste0("wdP_", s)]] <- x * isP
-    stack[[paste0("dPc_", s)]] <- rows$j
-    stack[[paste0("wdPc_", s)]] <- x * isA * link_on
     stack[[paste0("eA_", s)]] <- rows$j
     stack[[paste0("weA_", s)]] <- x * isA
     prec[[paste0("muP_", s)]] <- prior$fixed$prevalence
@@ -119,10 +118,17 @@
     rhs <- c(rhs, paste0("muP_", s), paste0("muA_", s),
              sprintf("f(dP_%s, wdP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$prev)",
                      s, s, J),
-             sprintf(paste("f(dPc_%s, wdPc_%s, copy = \"dP_%s\", fixed = FALSE,",
-                           "hyper = .bm_hyper$beta)"), s, s, s),
              sprintf("f(eA_%s, weA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$between)",
                      s, s, J))
+    if (estimate_link) {
+      # lambda_k * u_jk^P in the abundance part: INLA copy of the prevalence
+      # effect. Without it (estimate_link = FALSE) lambda_k = 0 and the two
+      # parts are fitted together but do not share their effects.
+      stack[[paste0("dPc_", s)]] <- rows$j
+      stack[[paste0("wdPc_", s)]] <- x * isA * link_on
+      rhs <- c(rhs, sprintf(paste("f(dPc_%s, wdPc_%s, copy = \"dP_%s\", fixed = FALSE,",
+                                  "hyper = .bm_hyper$beta)"), s, s, s))
+    }
   }
 
   # Formula random effects and strata: one term per part, replicated per
@@ -180,9 +186,10 @@
   say <- if (is.function(control$say)) control$say else function(...) NULL
   t_start <- Sys.time()
   say(sprintf(paste("  %d INLA hyperparameters (%d exposure coefficient(s)",
-                    "x lambda and tau, plus random effects); residual variances",
+                    "x %s, plus random effects); residual variances",
                     "by \"vb\", stopping when they change less than %g%%."),
-              2 * sum(is_exp) + 2 * sum(ft$hyper != "strata"), sum(is_exp),
+              (1 + estimate_link) * sum(is_exp) + 2 * sum(ft$hyper != "strata"),
+              sum(is_exp), if (estimate_link) "lambda and tau" else "tau",
               100 * control$vb_tol))
   repeat {
     vb_iter <- vb_iter + 1
@@ -264,9 +271,13 @@
   for (k in seq_len(K)) {
     s <- safe[k]
     if (is_exp[k]) {
-      lam <- vapply(smp, function(z) {
-        z$hyperpar[grep(paste0("^Beta for dPc_", s, "$"), names(z$hyperpar))]
-      }, numeric(1))
+      lam <- if (estimate_link) {
+        vapply(smp, function(z) {
+          z$hyperpar[grep(paste0("^Beta for dPc_", s, "$"), names(z$hyperpar))]
+        }, numeric(1))
+      } else {
+        rep(0, length(smp))
+      }
       lambda[k] <- mean(lam)
       uP <- pick(paste0("dP_", s), seq_len(J))
       e <- pick(paste0("eA_", s), seq_len(J))
