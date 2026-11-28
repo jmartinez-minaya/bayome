@@ -51,7 +51,8 @@ P(sd &amp;gt; u) = alpha. Fixed effects get Gaussian priors with mean 0."></head
 <span>  strata_log_prec <span class="op">=</span> <span class="op">-</span><span class="fl">10</span>,</span>
 <span>  fixed_sd_prevalence <span class="op">=</span> <span class="fl">2.5</span>,</span>
 <span>  fixed_sd_abundance <span class="op">=</span> <span class="fl">10</span>,</span>
-<span>  adjustment_sd <span class="op">=</span> <span class="fl">2.5</span></span>
+<span>  adjustment_sd <span class="op">=</span> <span class="fl">2.5</span>,</span>
+<span>  residual <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -95,13 +96,31 @@ log-odds for prevalence, log2 for abundance. These effects are not
 shared across features, so the prior is fixed; the default, 2.5, is
 weakly informative for standardised covariates.</p></dd>
 
+
+<dt id="arg-residual">residual<a class="anchor" aria-label="anchor" href="#arg-residual"></a></dt>
+<dd><p>Prior of the residual variances of the abundance part,
+one per feature, <code>sigma2_j ~ scaled-Inv-chi2(d0, s0^2)</code>, used by the
+<code>"vb"</code> updates (<code>shrinkage = "joint"</code>, and <code>"hierarchical"</code> with
+<code>hierarchical_variance = "vb"</code>):</p><ul><li><p><code>NULL</code> (default): <code>d0</code> and <code>s0^2</code> are estimated from all features by
+the method of moments, as in limma (empirical Bayes). The variances
+are shrunk towards a common value as much as the features resemble
+each other.</p></li>
+<li><p><code>c(d0, s0_2)</code>: fixed prior with <code>d0</code> degrees of freedom and scale
+<code>s0_2</code>, on the scale of the transformed abundance (log2 by default:
+<code>s0_2 = 1</code> is a residual sd of one two-fold change). <code>d0</code> is the
+weight of the prior in observations: small values (1 to 3) leave each
+feature with almost its own variance; large values pull every
+variance towards <code>s0_2</code>.</p></li>
+</ul></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>bm_prior</code>: a list with <code>hyper</code> (the <code>hyper</code>
-lists passed to INLA's <code>f()</code>) and <code>fixed</code> (prior precisions of the
+lists passed to INLA's <code>f()</code>), <code>fixed</code> (prior precisions of the
 fixed effects for the <code>prevalence</code> and <code>abundance</code> parts, and of the
-per-feature <code>adjustment</code> effects).</p>
+per-feature <code>adjustment</code> effects) and <code>residual</code> (<code>NULL</code> or
+<code>c(d0 = , s0_2 = )</code>).</p>
     </div>
 
     <div class="section level2">
@@ -149,6 +168,59 @@ per-feature <code>adjustment</code> effects).</p>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $residual</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"class")</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "bm_prior"</span>
+<span class="r-in"><span><span class="fu">bm_prior</span><span class="op">(</span>residual <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$random</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$random$prec</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$random$prec$prior</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "pc.prec"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$random$prec$param</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1.00 0.01</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$ordered</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$ordered$prec</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$ordered$prec$prior</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "pc.prec"</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$ordered$prec$param</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 1.00 0.01</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$strata</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$strata$prec</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$strata$prec$initial</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -10</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$strata$prec$fixed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$prevalence</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$abundance</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.01</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $residual</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>   d0 s0_2 </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    3    1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> attr(,"class")</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] "bm_prior"</span>
