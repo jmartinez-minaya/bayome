@@ -118,7 +118,9 @@
 #'   them). With `shrinkage = "joint"`, `"auto"` means `"eb"`: the model has
 #'   several hyperparameters per coefficient, well estimated from all
 #'   features, and integrating over them (`"ccd"`) changes the results little
-#'   but makes the final fit several times slower. Otherwise it applies to
+#'   but makes the final fit several times slower. With `"eb"`, once the
+#'   `"vb"` residual variances have converged the last `"vb"` fit is used as
+#'   the final fit, with no extra INLA run. Otherwise it applies to
 #'   the hierarchical fits and to `hierarchical_variance = "estimated"`.
 #' @param median_comparison_abundance,median_comparison_prevalence Compare
 #'   each coefficient with the median of that coefficient across features
@@ -135,8 +137,10 @@
 #' @param subtract_median If `TRUE`, `coef`, `stderr` and the credible
 #'   interval describe `coef - median` instead of the raw coefficient.
 #' @param n_draws Number of posterior draws per coefficient used for the
-#'   median comparison (at most 1000 joint samples for `"joint"` and
-#'   `"hierarchical"`).
+#'   median comparison (at most 1000 joint draws for `"joint"` and
+#'   `"hierarchical"`, taken from INLA's Gaussian approximation of the
+#'   latent field; their other summaries are computed exactly from it,
+#'   without draws).
 #' @param selection Rule turning posteriors into `qval_individual` and
 #'   `qval_joint` (and `significant_results.tsv`). Every rule is applied
 #'   separately for each coefficient (e.g. `diagnosisCD`), so covariates
@@ -160,7 +164,7 @@
 #' @param cores Number of threads used by INLA.
 #' @param verbosity `"FINEST"`, `"DEBUG"` or `"INFO"` print progress (with
 #'   `shrinkage = "joint"`, also each `"vb"` iteration with its time, the
-#'   final fit and the posterior sampling); any other value, such as
+#'   final fit and the posterior summaries); any other value, such as
 #'   `"WARN"`, is quiet.
 #' @param ... Other `maaslin3()` arguments. They are accepted for
 #'   compatibility but not used yet; a warning lists them.

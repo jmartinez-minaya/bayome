@@ -31,7 +31,9 @@
 # lambda link is switched off.
 #
 # Under median comparison, effects are compared with their median over
-# features, computed on joint posterior samples.
+# features, computed on joint draws from INLA's Gaussian approximation of
+# the latent field (gaussian.R); all other summaries are computed exactly
+# from that approximation, without sampling.
 
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design_full, prior,
                           compare, subtract_median, control, n_draws = 1000,
@@ -176,6 +178,11 @@
   # hyperparameters are well estimated and integrating over them changes the
   # results little but costs a fit per integration point.
   final_strategy <- if (control$int_strategy == "auto") "eb" else control$int_strategy
+  # With "eb" for the final fit too, the vb fits keep their configurations
+  # (config = TRUE) and, once the variances have converged, the last vb fit
+  # is the final fit: refitting with variances that changed by less than
+  # vb_tol would give the same model.
+  reuse <- final_strategy == "eb"
   prec_j <- 1 / .bm_initial_variances(abun$y, X[abun$i, , drop = FALSE], abun$j, J,
                                       prior$residual)
   vb_iter <- 0
@@ -194,7 +201,8 @@
   repeat {
     vb_iter <- vb_iter + 1
     t0 <- Sys.time()
-    fit <- run(prec_j, strategy = "eb", theta = theta)
+    prec_fit <- prec_j
+    fit <- run(prec_j, config = reuse, strategy = "eb", theta = theta)
     seconds[vb_iter] <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
     theta <- fit$mode$theta
     lp <- fit$summary.linear.predictor[NP + seq_len(NA_), ]
@@ -228,41 +236,39 @@
     say(sprintf("  vb stopped after %d iterations without reaching the tolerance.",
                 vb_iter))
   }
-  say(sprintf("  Final fit (int_strategy = \"%s\")...", final_strategy))
-  t0 <- Sys.time()
-  fit <- run(prec_j, config = TRUE, strategy = final_strategy, predictor = FALSE,
-             theta = theta)
-  seconds <- c(seconds, final = as.numeric(difftime(Sys.time(), t0, units = "secs")))
-  say(sprintf("  Final fit done (%.0f s). Drawing %d joint posterior samples...",
-              seconds[["final"]], n_draws))
+  if (reuse && change < control$vb_tol) {
+    # The last vb fit is the final fit, with the variances it used.
+    prec_j <- prec_fit
+    seconds <- c(seconds, final = 0)
+    say(paste("  Variances converged: the last vb fit is the final fit.",
+              "Computing the posterior summaries..."))
+  } else {
+    say(sprintf("  Final fit (int_strategy = \"%s\")...", final_strategy))
+    t0 <- Sys.time()
+    fit <- run(prec_j, config = TRUE, strategy = final_strategy, predictor = FALSE,
+               theta = theta)
+    seconds <- c(seconds, final = as.numeric(difftime(Sys.time(), t0, units = "secs")))
+    say(sprintf("  Final fit done (%.0f s). Computing the posterior summaries...",
+                seconds[["final"]]))
+  }
   attr(fit, "bm_residual_variance") <- stats::setNames(1 / prec_j, feats)
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
                              seconds = seconds)
 
-  sel <- list()
-  for (s in safe[is_exp]) {
-    sel[[paste0("muP_", s)]] <- 1
-    sel[[paste0("muA_", s)]] <- 1
-    sel[[paste0("dP_", s)]] <- seq_len(J)
-    sel[[paste0("eA_", s)]] <- seq_len(J)
-  }
-  for (s in safe[!is_exp]) {
-    sel[[paste0("gP_", s)]] <- seq_len(J)
-    sel[[paste0("gA_", s)]] <- seq_len(J)
-  }
-  smp <- INLA::inla.posterior.sample(n_draws, fit, selection = sel,
-                                     num.threads = control$num.threads)
-  nm <- rownames(smp[[1]]$latent)
-  lat <- vapply(smp, function(z) z$latent[, 1], numeric(length(nm)))
-  pick <- function(name, idx) lat[match(paste0(name, ":", idx), nm), , drop = FALSE]
-
-  summ <- function(m) {
-    data.frame(
-      coef = rowMeans(m), stderr = apply(m, 1, stats::sd),
-      lower_95 = apply(m, 1, stats::quantile, 0.025, names = FALSE),
-      upper_95 = apply(m, 1, stats::quantile, 0.975, names = FALSE))
-  }
+  # Effects as linear combinations of the latent field (see gaussian.R):
+  #   exposure    beta^P_j = mu^P + u^P_j
+  #               beta^A_j = mu^A + lambda u^P_j + e_j, where lambda u^P_j is
+  #               INLA's copy of u^P_j (dPc), used only for the features in
+  #               the prevalence part;
+  #   adjustment  beta_j = g_j, one per part.
+  # Means, sds, intervals and P(> 0) are exact under INLA's Gaussian
+  # approximation; joint draws are only made for the median comparison.
+  g <- .bm_latent_gaussian(fit)
+  theta_w <- vapply(g$configs, function(z) z$theta, numeric(length(g$configs[[1]]$theta)))
+  theta_w <- if (is.matrix(theta_w)) as.numeric(theta_w %*% g$weights) else
+    sum(theta_w * g$weights)
+  theta_names <- names(g$configs[[1]]$theta)
   info <- design_full$coef_info
   info <- info[info$column != "(Intercept)", , drop = FALSE]
   N_nz <- colSums(!is.na(Y))
@@ -271,42 +277,37 @@
   for (k in seq_len(K)) {
     s <- safe[k]
     if (is_exp[k]) {
-      lam <- if (estimate_link) {
-        vapply(smp, function(z) {
-          z$hyperpar[grep(paste0("^Beta for dPc_", s, "$"), names(z$hyperpar))]
-        }, numeric(1))
+      # lambda: posterior mean over the hyperparameter configurations (with
+      # "eb", the mode). The copy's beta has the identity internal scale.
+      lambda[k] <- if (estimate_link) {
+        theta_w[grep(paste0("for dPc_", s, "$"), theta_names)][1]
       } else {
-        rep(0, length(smp))
+        0
       }
-      lambda[k] <- mean(lam)
-      uP <- pick(paste0("dP_", s), seq_len(J))
-      e <- pick(paste0("eA_", s), seq_len(J))
-      betaP <- sweep(uP, 2, pick(paste0("muP_", s), 1)[1, ], "+")
-      betaA <- sweep(sweep(uP * ok_prev, 2, lam, "*") + e, 2,
-                     pick(paste0("muA_", s), 1)[1, ], "+")
-    } else {
-      betaP <- pick(paste0("gP_", s), seq_len(J))
-      betaA <- pick(paste0("gA_", s), seq_len(J))
     }
     for (part in c("prevalence", "abundance")) {
       take <- if (part == "prevalence") ok_prev else ok_abun
       if (!any(take)) next
-      beta <- (if (part == "prevalence") betaP else betaA)[take, , drop = FALSE]
-      null_h <- 0
-      if (compare[[part]] && sum(take) >= 3) {
-        med <- apply(beta, 2, stats::median)
-        delta <- sweep(beta, 2, med, "-")
-        null_h <- mean(med)
+      jj <- which(take)
+      terms <- if (!is_exp[k]) {
+        list(list(tag = paste0(if (part == "prevalence") "gP_" else "gA_", s), index = jj))
+      } else if (part == "prevalence") {
+        list(list(tag = paste0("muP_", s), index = 1),
+             list(tag = paste0("dP_", s), index = jj))
       } else {
-        delta <- beta
+        c(list(list(tag = paste0("muA_", s), index = 1),
+               list(tag = paste0("eA_", s), index = jj)),
+          if (estimate_link) list(list(tag = paste0("dPc_", s), index = jj,
+                                       weight = as.numeric(ok_prev[jj]))))
       }
-      st <- summ(if (subtract_median) delta else beta)
-      st$prob_positive <- rowMeans(delta > 0)
-      st$lfsr <- pmin(rowMeans(delta <= 0), rowMeans(delta >= 0))
+      W <- .bm_lincombs(g, length(jj), terms)
+      st <- .bm_coef_results(g, W, compare[[part]], subtract_median, n_draws)
       out[[length(out) + 1]] <- data.frame(
         feature = feats[take], metadata = info$metadata[k], value = info$value[k],
-        name = info$name[k], st, error = NA_character_, model = part, N = n,
-        N_not_zero = N_nz[take], null_hypothesis = null_h,
+        name = info$name[k], st[, c("coef", "stderr", "lower_95", "upper_95",
+                                    "prob_positive", "lfsr")],
+        error = NA_character_, model = part, N = n,
+        N_not_zero = N_nz[take], null_hypothesis = st$null_hypothesis,
         stringsAsFactors = FALSE, row.names = NULL)
     }
   }

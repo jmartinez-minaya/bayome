@@ -25,6 +25,8 @@ Depends:
     R (>= 4.1.0)
 Imports:
     ggplot2,
+    Matrix,
+    methods,
     patchwork,
     reformulas,
     stats,
@@ -33,7 +35,6 @@ Suggests:
     INLA,
     knitr,
     rmarkdown,
-    sn,
     testthat (>= 3.0.0)
 VignetteBuilder: knitr
 Additional_repositories: https://inla.r-inla-download.org/R/stable

@@ -9,7 +9,7 @@
 #              is u_jk = beta_jk - mu_k, a model parameter with its own
 #              posterior marginal;
 #     "median": the median over features of beta_jk, computed on joint
-#              posterior samples. More robust when the true effects are
+#              posterior draws. More robust when the true effects are
 #              asymmetric (mostly in one direction), which biases mu_k.
 #   Residual variances of the abundance part are one per feature, either
 #     "vb" (default): INLA alternating with conjugate variational updates of
@@ -178,20 +178,11 @@
                       num.threads = control$num.threads, verbose = FALSE)
   }
 
-  # Joint posterior samples of beta_jk = mu_k + u_jk: needed for the raw
-  # coefficients and, with reference = "median", for the median itself.
-  if (compare) {
-    if (!requireNamespace("sn", quietly = TRUE)) {
-      stop(paste("shrinkage = \"hierarchical\" with median comparison needs the",
-                 "sn package: install.packages(\"sn\")"), call. = FALSE)
-    }
-    sel <- c(stats::setNames(as.list(rep(1, length(mu_names))), mu_names),
-             stats::setNames(rep(list(seq_len(J)), length(b_names)), b_names))
-    samp <- INLA::inla.posterior.sample(n_draws, fit, selection = sel,
-                                        num.threads = control$num.threads)
-    lat <- vapply(samp, function(s) s$latent[, 1], numeric(length(samp[[1]]$latent)))
-    lat_names <- rownames(samp[[1]]$latent)
-  }
+  # With median comparison the raw coefficients are beta_jk = mu_k + u_jk:
+  # linear combinations of the latent field, summarised exactly from INLA's
+  # Gaussian approximation (gaussian.R). Joint draws are only made for
+  # reference = "median", for the median itself.
+  if (compare) g <- .bm_latent_gaussian(fit)
 
   info <- design_full$coef_info
   info <- info[info$column != "(Intercept)", , drop = FALSE]
@@ -202,29 +193,20 @@
     st <- .bm_marginal_stats(b_marg, b_sum)
     null_h <- 0
     if (compare) {
-      mu <- lat[match(paste0(mu_names[k], ":1"), lat_names), ]
-      b <- lat[match(paste0(b_names[k], ":", seq_len(J)), lat_names), , drop = FALSE]
-      beta <- sweep(b, 2, mu, "+")                 # J x draws
-      summ <- function(m) {
-        data.frame(
-          coef = rowMeans(m), stderr = apply(m, 1, stats::sd),
-          lower_95 = apply(m, 1, stats::quantile, 0.025, names = FALSE),
-          upper_95 = apply(m, 1, stats::quantile, 0.975, names = FALSE))
-      }
+      W <- .bm_lincombs(g, J, list(list(tag = mu_names[k], index = 1),
+                                   list(tag = b_names[k], index = seq_len(J))))
       if (reference == "mean") {
         # Corrected effect u_jk = beta_jk - mu_k: exact INLA marginals.
         u_st <- st
-        st <- if (subtract_median) u_st else summ(beta)
+        if (!subtract_median) st[, c("coef", "stderr", "lower_95", "upper_95")] <-
+          .bm_lincomb_summary(g, W)[, c("coef", "stderr", "lower_95", "upper_95")]
         st$prob_positive <- u_st$prob_positive
         st$lfsr <- u_st$lfsr
         null_h <- fit$summary.fixed[mu_names[k], "mean"]
       } else {
-        med <- apply(beta, 2, stats::median)
-        delta <- sweep(beta, 2, med, "-")
-        null_h <- mean(med)
-        st <- summ(if (subtract_median) delta else beta)
-        st$prob_positive <- rowMeans(delta > 0)
-        st$lfsr <- pmin(rowMeans(delta <= 0), rowMeans(delta >= 0))
+        bs <- .bm_coef_results(g, W, TRUE, subtract_median, n_draws)
+        null_h <- bs$null_hypothesis[1]
+        st <- bs[, c("coef", "stderr", "lower_95", "upper_95", "prob_positive", "lfsr")]
       }
     }
     out[[k]] <- data.frame(

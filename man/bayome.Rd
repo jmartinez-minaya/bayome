@@ -171,7 +171,9 @@ only the posterior mode of the hyperparameters, much faster with many of
 them). With \code{shrinkage = "joint"}, \code{"auto"} means \code{"eb"}: the model has
 several hyperparameters per coefficient, well estimated from all
 features, and integrating over them (\code{"ccd"}) changes the results little
-but makes the final fit several times slower. Otherwise it applies to
+but makes the final fit several times slower. With \code{"eb"}, once the
+\code{"vb"} residual variances have converged the last \code{"vb"} fit is used as
+the final fit, with no extra INLA run. Otherwise it applies to
 the hierarchical fits and to \code{hierarchical_variance = "estimated"}.}
 
 \item{median_comparison_abundance, median_comparison_prevalence}{Compare
@@ -190,8 +192,10 @@ coefficient scale. With threshold \code{t}, \code{lfsr = min(P(delta <= t), P(de
 interval describe \code{coef - median} instead of the raw coefficient.}
 
 \item{n_draws}{Number of posterior draws per coefficient used for the
-median comparison (at most 1000 joint samples for \code{"joint"} and
-\code{"hierarchical"}).}
+median comparison (at most 1000 joint draws for \code{"joint"} and
+\code{"hierarchical"}, taken from INLA's Gaussian approximation of the
+latent field; their other summaries are computed exactly from it,
+without draws).}
 
 \item{selection}{Rule turning posteriors into \code{qval_individual} and
 \code{qval_joint} (and \code{significant_results.tsv}). Every rule is applied
@@ -222,7 +226,7 @@ rate). Too liberal when many features have no effect.
 
 \item{verbosity}{\code{"FINEST"}, \code{"DEBUG"} or \code{"INFO"} print progress (with
 \code{shrinkage = "joint"}, also each \code{"vb"} iteration with its time, the
-final fit and the posterior sampling); any other value, such as
+final fit and the posterior summaries); any other value, such as
 \code{"WARN"}, is quiet.}
 
 \item{...}{Other \code{maaslin3()} arguments. They are accepted for
