@@ -129,7 +129,11 @@ all in `exposure`.
 Random effects of the formula (for example `(1 | subject)`) get one copy
 per part, replicated per feature with a shared variance. Residual variances
 are one per feature, estimated with `"vb"` (variational updates with a
-common prior). The abundance effects are compared with their median over
+common prior). The uncertainty of each residual variance is carried into the
+abundance effects as a Student t with `d0 + n_j` degrees of freedom, as in
+limma's moderated t (`residual_t = TRUE`, the default): it widens the
+intervals of features with few non-zero samples and is negligible for the
+others. The abundance effects are compared with their median over
 features (compositional correction). The estimated λ values are printed
 during the fit and stored in `fit$lambda`.
 
@@ -281,7 +285,9 @@ Bayesian settings:
 - `link`: `"none"` (default) or `"shared"` (abundance random intercepts are
   a scaled copy of the prevalence ones; only with `shrinkage = "none"`).
 - `n_draws`: posterior draws for the median comparison (default 4000; at
-  most 1000 joint samples for `"joint"` and `"hierarchical"`).
+  most 1000 joint draws for `"joint"` and `"hierarchical"`). With these two
+  models only the median comparison uses draws; the other summaries are
+  computed exactly from INLA's Gaussian approximation.
 
 Median comparison: `median_comparison_abundance`,
 `median_comparison_prevalence`, `median_comparison_abundance_threshold`,
