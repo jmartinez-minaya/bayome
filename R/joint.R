@@ -20,7 +20,9 @@
 #                                  no hyperparameters
 #   sigma2_j                       "vb" updates with a common Inv-chi2(d0, s0^2)
 #                                  prior: fixed by bm_prior(residual = ) or,
-#                                  by default, estimated from all features
+#                                  by default, estimated from all features;
+#                                  with residual_t, the abundance effects get
+#                                  a t correction for its uncertainty
 # Hyperparameters: lambda_k and tau_k per exposure column, plus the
 # variances of the formula's random effects.
 # Random effects of the formula (e.g. (1 | subject)) get one copy per part,
@@ -251,10 +253,16 @@
     say(sprintf("  Final fit done (%.0f s). Computing the posterior summaries...",
                 seconds[["final"]]))
   }
+  # t correction of the residual variances (gaussian.R): the abundance effects
+  # of feature j get nu_j = d0 + n_j degrees of freedom, those of
+  # q(sigma_j^2). No correction with d0 = Inf (all variances equal) or
+  # residual_t = FALSE.
+  df_abun <- if (!isFALSE(control$residual_t) && is.finite(mom$d0)) mom$d0 + n_j else
+    rep(Inf, J)
   attr(fit, "bm_residual_variance") <- stats::setNames(1 / prec_j, feats)
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
-                             seconds = seconds)
+                             df = stats::setNames(df_abun, feats), seconds = seconds)
 
   # Effects as linear combinations of the latent field (see gaussian.R):
   #   exposure    beta^P_j = mu^P + u^P_j
@@ -264,6 +272,9 @@
   #   adjustment  beta_j = g_j, one per part.
   # Means, sds, intervals and P(> 0) are exact under INLA's Gaussian
   # approximation; joint draws are only made for the median comparison.
+  # Abundance effects get the t correction for the uncertainty of sigma_j^2,
+  # applied only to the part that depends on it: mu^A + e_j (exposure) or g_j
+  # (adjustment), not the prevalence copy lambda u^P_j.
   g <- .bm_latent_gaussian(fit)
   theta_w <- vapply(g$configs, function(z) z$theta, numeric(length(g$configs[[1]]$theta)))
   theta_w <- if (is.matrix(theta_w)) as.numeric(theta_w %*% g$weights) else
@@ -301,7 +312,15 @@
                                        weight = as.numeric(ok_prev[jj]))))
       }
       W <- .bm_lincombs(g, length(jj), terms)
-      st <- .bm_coef_results(g, W, compare[[part]], subtract_median, n_draws)
+      df <- Inf
+      W_scaled <- NULL
+      if (part == "abundance") {
+        df <- df_abun[jj]
+        # without the prevalence copy (the last term, when present)
+        if (is_exp[k] && estimate_link) W_scaled <- .bm_lincombs(g, length(jj), terms[1:2])
+      }
+      st <- .bm_coef_results(g, W, compare[[part]], subtract_median, n_draws,
+                             df = df, W_scaled = W_scaled)
       out[[length(out) + 1]] <- data.frame(
         feature = feats[take], metadata = info$metadata[k], value = info$value[k],
         name = info$name[k], st[, c("coef", "stderr", "lower_95", "upper_95",

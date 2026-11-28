@@ -21,6 +21,25 @@
 #   x = mean_c + P_c' L_c^{-T} z,   z ~ N(0, I),
 # the same Gaussian INLA samples from, drawn with R's random number generator
 # (so set.seed() makes them reproducible).
+#
+# Student-t correction for the "vb" residual variances (`df`, `W_scaled`).
+# The abundance part is fitted with each residual variance sigma_j^2 fixed at
+# its "vb" estimate, so the Gaussian approximation treats sigma_j^2 as known.
+# Averaging over q(sigma_j^2) = scaled-Inv-chi2(nu_j, s_j^2), nu_j = d0 + n_j,
+# turns the part of a coefficient whose variance is proportional to sigma_j^2
+# into a Student t with nu_j degrees of freedom, as limma's moderated t. Only
+# that part is inflated: `W_scaled` gives it as a linear combination (for
+# example mu^A_k + e_jk, without the copy lambda_k * u^P_jk of the prevalence
+# effect, which does not depend on sigma_j^2). With V = Var(W' x) and
+# V_a = Var(W_scaled' x) within a configuration, the coefficient is
+# approximated by a t (Welch-Satterthwaite)
+#   nu_eff = nu * (V / V_a)^2,   variance V + 2 V_a / (nu - 2),
+# whose scale is chosen so that the variance is the exact one (up to a term
+# in the covariance of the two parts of order 1 / nu). With V_a = V it is the
+# t with nu degrees of freedom; when the scaled part is negligible it is the
+# Gaussian. Draws inflate only the scaled part: its deviation from its mean
+# is multiplied by sqrt(nu / chi2_nu), one chi2 per feature and draw.
+# `df = Inf` (the default) leaves everything Gaussian.
 
 # Gaussian approximation(s) of the latent field of an INLA fit run with
 # config = TRUE.
@@ -92,31 +111,85 @@
   list(mean = M, sd = S)
 }
 
+# Degrees of freedom and scale of the t correction (see the header), for
+# m x configurations matrices of standard deviations: S of W' x and Sa of
+# W_scaled' x, and `df` (one per row). Returns matrices `nu` (nu_eff; Inf
+# means no correction), `scale` (the t scale; S where nu = Inf) and `sd` (the
+# corrected standard deviation).
+.bm_t_correction <- function(S, Sa, df) {
+  df <- matrix(rep_len(df, nrow(S)), nrow(S), ncol(S))
+  if (any(df <= 2)) {
+    stop("The t correction needs more than 2 degrees of freedom.", call. = FALSE)
+  }
+  V <- S^2
+  Va <- pmin(Sa^2, V)
+  fin <- is.finite(df) & Va > 0
+  nu <- matrix(Inf, nrow(S), ncol(S))
+  nu[fin] <- df[fin] * (V[fin] / Va[fin])^2
+  var_t <- V
+  var_t[fin] <- V[fin] + 2 * Va[fin] / (df[fin] - 2)
+  scale <- S
+  scale[fin] <- sqrt(var_t[fin] * (nu[fin] - 2) / nu[fin])
+  list(nu = nu, scale = scale, sd = sqrt(var_t))
+}
+
 # Posterior summaries of W' x: mean, sd, 95% interval, P(> 0) and lfsr.
-# Exact for the Gaussian approximation(s), mixed over configurations.
-.bm_lincomb_summary <- function(g, W) {
+# Exact for the Gaussian approximation(s), mixed over configurations. With a
+# finite `df` (one per column of W), the part `W_scaled` of each combination
+# (default: all of it) gets the t correction described in the header.
+.bm_lincomb_summary <- function(g, W, df = Inf, W_scaled = NULL) {
   mo <- .bm_lincomb_moments(g, W)
   w <- g$weights
   M <- mo$mean
   S <- mo$sd
+  S_var <- S
+  nu <- Inf
+  if (any(is.finite(df))) {
+    Sa <- if (is.null(W_scaled)) S else .bm_lincomb_moments(g, W_scaled)$sd
+    tc <- .bm_t_correction(S, Sa, df)
+    nu <- tc$nu
+    S <- tc$scale
+    S_var <- tc$sd
+  }
   mean <- as.numeric(M %*% w)
-  sd <- sqrt(pmax(as.numeric((S^2 + M^2) %*% w) - mean^2, 0))
-  p_pos <- as.numeric(stats::pnorm(M / S) %*% w)
+  sd <- sqrt(pmax(as.numeric((S_var^2 + M^2) %*% w) - mean^2, 0))
+  p_pos <- as.numeric(.bm_pt(M / S, nu) %*% w)
   p_pos <- pmin(pmax(p_pos, 0), 1)
   data.frame(coef = mean, stderr = sd,
-             lower_95 = .bm_mixture_quantile(M, S, w, 0.025),
-             upper_95 = .bm_mixture_quantile(M, S, w, 0.975),
+             lower_95 = .bm_mixture_quantile(M, S, w, 0.025, nu),
+             upper_95 = .bm_mixture_quantile(M, S, w, 0.975, nu),
              prob_positive = p_pos, lfsr = pmin(p_pos, 1 - p_pos))
 }
 
-# Quantile p of mixtures of normals (one per row of M, S), by bisection.
-.bm_mixture_quantile <- function(M, S, w, p) {
-  if (ncol(M) == 1) return(as.numeric(M + stats::qnorm(p) * S))
-  lo <- apply(M - 10 * S, 1, min)
-  hi <- apply(M + 10 * S, 1, max)
+# Distribution function of the standard t with `nu` degrees of freedom, the
+# normal where nu = Inf; keeps the shape of `q`.
+.bm_pt <- function(q, nu = Inf) {
+  nu <- rep_len(nu, length(q))
+  out <- stats::pnorm(q)
+  t <- is.finite(nu)
+  out[t] <- stats::pt(q[t], nu[t])
+  out
+}
+
+# Quantile p of mixtures of normals, or of scaled t with `nu` degrees of
+# freedom (one row of M, S per combination), by bisection.
+.bm_mixture_quantile <- function(M, S, w, p, nu = Inf) {
+  nu <- rep_len(nu, length(M))
+  if (ncol(M) == 1) {
+    z <- stats::qnorm(rep_len(p, length(M)))
+    t <- is.finite(nu)
+    z[t] <- stats::qt(p, nu[t])
+    return(as.numeric(M + z * S))
+  }
+  # 10 sd bracket a normal; heavier t tails need a wider bracket
+  span <- rep(10, length(M))
+  t <- is.finite(nu)
+  span[t] <- pmax(10, -stats::qt(1e-6, nu[t]))
+  lo <- apply(M - span * S, 1, min)
+  hi <- apply(M + span * S, 1, max)
   for (it in seq_len(60)) {
     mid <- (lo + hi) / 2
-    below <- as.numeric(stats::pnorm((mid - M) / S) %*% w) < p
+    below <- as.numeric(.bm_pt((mid - M) / S, nu) %*% w) < p
     lo[below] <- mid[below]
     hi[!below] <- mid[!below]
   }
@@ -124,11 +197,25 @@
 }
 
 # n_draws joint posterior draws of W' x (m x n_draws). Each draw comes from
-# one configuration, chosen with probability equal to its weight.
-.bm_lincomb_draws <- function(g, W, n_draws, max_cells = 5e6) {
-  out <- matrix(NA_real_, ncol(W), n_draws)
+# one configuration, chosen with probability equal to its weight. With a
+# finite `df` (one per column of W), the deviation of the part `W_scaled`
+# (default: all of W) from its mean is multiplied by sqrt(df / chi2_df), one
+# chi2 per combination and draw: the t correction described in the header.
+.bm_lincomb_draws <- function(g, W, n_draws, max_cells = 5e6, df = Inf,
+                              W_scaled = NULL) {
+  m <- ncol(W)
+  out <- matrix(NA_real_, m, n_draws)
   from <- if (length(g$configs) == 1) rep(1L, n_draws) else
     sample.int(length(g$configs), n_draws, replace = TRUE, prob = g$weights)
+  correct <- any(is.finite(df))
+  if (correct) {
+    df <- rep_len(df, m)
+    fin <- is.finite(df)
+    if (any(df[fin] <= 2)) {
+      stop("The t correction needs more than 2 degrees of freedom.", call. = FALSE)
+    }
+    if (is.null(W_scaled)) W_scaled <- W
+  }
   block <- max(1, floor(max_cells / g$n))
   for (c in unique(from)) {
     cc <- g$configs[[c]]
@@ -139,6 +226,14 @@
       X <- Matrix::solve(cc$chol, Matrix::solve(cc$chol, Z, system = "Lt"),
                          system = "Pt")
       out[, b] <- as.matrix(Matrix::crossprod(W, X)) + mw
+      if (correct) {
+        # X holds deviations from the mean, so W_scaled' X is the deviation
+        # of the scaled part
+        dev_a <- as.matrix(Matrix::crossprod(W_scaled[, fin, drop = FALSE], X))
+        f <- sqrt(df[fin] / matrix(stats::rchisq(sum(fin) * length(b), df[fin]),
+                                   sum(fin)))
+        out[fin, b] <- out[fin, b] + dev_a * (f - 1)
+      }
     }
   }
   out
@@ -156,12 +251,14 @@
 # (one per feature). Without median comparison everything is exact. With
 # it, the median over features is taken on joint draws: delta_j = beta_j -
 # median_j(beta), and `prob_positive` and `lfsr` (and, with
-# subtract_median, all the summaries) refer to delta.
-.bm_coef_results <- function(g, W, compare, subtract_median, n_draws) {
-  st <- .bm_lincomb_summary(g, W)
+# subtract_median, all the summaries) refer to delta. `df` and `W_scaled`:
+# t correction of the "vb" residual variances (see the header).
+.bm_coef_results <- function(g, W, compare, subtract_median, n_draws, df = Inf,
+                             W_scaled = NULL) {
+  st <- .bm_lincomb_summary(g, W, df, W_scaled)
   null_h <- 0
   if (compare && ncol(W) >= 3) {
-    draws <- .bm_lincomb_draws(g, W, n_draws)
+    draws <- .bm_lincomb_draws(g, W, n_draws, df = df, W_scaled = W_scaled)
     med <- apply(draws, 2, stats::median)
     delta <- sweep(draws, 2, med, "-")
     null_h <- mean(med)
