@@ -137,6 +137,15 @@ others. The abundance effects are compared with their median over
 features (compositional correction). The estimated λ values are printed
 during the fit and stored in `fit$lambda`.
 
+*Experimental:* `effect_prior = "t"` replaces the normal prior of the
+abundance deviations *e*<sub>jk</sub> by a Student t
+(`bm_prior(effect_df = 3)`). With a normal prior, when few features change,
+1/τ<sub>k</sub> is set by the many null features and large effects are
+shrunk towards the common value; the t keeps shrinking the nulls but lets
+large effects through. It is fitted as a scale mixture of normals: each
+feature gets a weight, updated by `"vb"` steps together with the residual
+variances.
+
 The alternatives are `shrinkage = "hierarchical"` (each part separately,
 with a common prior for each) and `shrinkage = "none"` (each feature on its
 own).

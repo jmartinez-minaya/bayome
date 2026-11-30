@@ -37,20 +37,26 @@
 #'     weight of the prior in observations: small values (1 to 3) leave each
 #'     feature with almost its own variance; large values pull every
 #'     variance towards `s0_2`.
+#' @param effect_df Degrees of freedom of the Student t prior of the feature
+#'   deviations of the abundance effects, used with
+#'   `bayome(effect_prior = "t")`. Small values (3, the default) give heavy
+#'   tails: large effects are barely shrunk. Large values approach the
+#'   normal prior.
 #'
 #' @return An object of class `bm_prior`: a list with `hyper` (the `hyper`
 #'   lists passed to INLA's `f()`), `fixed` (prior precisions of the
 #'   fixed effects for the `prevalence` and `abundance` parts, and of the
-#'   per-feature `adjustment` effects) and `residual` (`NULL` or
-#'   `c(d0 = , s0_2 = )`).
+#'   per-feature `adjustment` effects), `residual` (`NULL` or
+#'   `c(d0 = , s0_2 = )`) and `effect_df`.
 #' @examples
 #' bm_prior(random = c(0.5, 0.01))
 #' bm_prior(residual = c(3, 1))
+#' bm_prior(effect_df = 5)
 #' @export
 bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
                      strata_log_prec = -10, fixed_sd_prevalence = 2.5,
                      fixed_sd_abundance = 10, adjustment_sd = 2.5,
-                     residual = NULL) {
+                     residual = NULL, effect_df = 3) {
   check_pc <- function(p, name) {
     if (!is.numeric(p) || length(p) != 2 || p[1] <= 0 || p[2] <= 0 || p[2] >= 1) {
       stop(sprintf("`%s` must be c(u, alpha) with u > 0 and 0 < alpha < 1.", name),
@@ -75,6 +81,10 @@ bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
     }
     residual <- c(d0 = residual[[1]], s0_2 = residual[[2]])
   }
+  if (!is.numeric(effect_df) || length(effect_df) != 1 || !is.finite(effect_df) ||
+      effect_df <= 0) {
+    stop("`effect_df` must be a positive number.", call. = FALSE)
+  }
 
   structure(
     list(
@@ -86,7 +96,8 @@ bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
       fixed = list(prevalence = 1 / fixed_sd_prevalence^2,
                    abundance = 1 / fixed_sd_abundance^2,
                    adjustment = 1 / adjustment_sd^2),
-      residual = residual
+      residual = residual,
+      effect_df = effect_df
     ),
     class = "bm_prior"
   )

@@ -11,7 +11,10 @@
 #                                                                (present only)
 # with
 #   u_jk^P ~ N(0, 1 / prec_prev)   fixed, weakly informative: no pooling
-#   e_jk   ~ N(0, 1 / tau_k)       pooled across features (PC prior on tau_k)
+#   e_jk   ~ N(0, 1 / tau_k)       pooled across features (PC prior on tau_k);
+#                                  with effect_prior = "t", a Student t with
+#                                  bm_prior(effect_df = ) degrees of freedom
+#                                  (see below)
 #   lambda_k                       one per exposure column, N(0, 1) prior
 #                                  (INLA `copy` of the prevalence effect);
 #                                  fixed at 0 with joint_link = "none"
@@ -36,6 +39,23 @@
 # features, computed on joint draws from INLA's Gaussian approximation of
 # the latent field (gaussian.R); all other summaries are computed exactly
 # from that approximation, without sampling.
+#
+# effect_prior = "t": heavy-tailed prior on the abundance deviations e_jk.
+# A normal prior shrinks every feature by the same amount, and with sparse
+# effects (a few large ones among many nulls) tau_k is set by the nulls and
+# the true effects are shrunk towards 0. The Student t keeps the shrinkage of
+# the nulls and lets large effects through. It is not Gaussian, so it is
+# written as a scale mixture,
+#   e_jk | omega_jk ~ N(0, omega_jk / tau_k),  omega_jk ~ Inv-Gamma(nu/2, nu/2),
+# which is Gaussian given omega. As for the residual variances, INLA fits the
+# model with the omega fixed (model "generic0" with precision tau_k * C_k,
+# C_k = diag(w_jk), w_jk = E[1 / omega_jk]; all w = 1 is the normal prior),
+# and each omega gets a mean-field update in closed form,
+#   q(omega_jk) = Inv-Gamma((nu + 1) / 2, (nu + tau_k E[e_jk^2]) / 2),
+#   w_jk = E[1 / omega_jk] = (nu + 1) / (nu + tau_k E[e_jk^2]),
+# within the same "vb" loop. The uncertainty of omega is not carried into
+# the effects (they are Gaussian given w), so with few non-zero samples the
+# intervals of large effects can be too narrow.
 
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design_full, prior,
                           compare, subtract_median, control, n_draws = 1000,
@@ -59,6 +79,9 @@
   if (is.null(exposure_cols)) exposure_cols <- coef_cols
   is_exp <- coef_cols %in% exposure_cols
   if (!any(is_exp)) stop("No model column belongs to the exposure.", call. = FALSE)
+  # Prior of the abundance deviations e_jk (see the header)
+  effect_t <- identical(control$effect_prior, "t")
+  effect_df <- if (is.null(prior$effect_df)) 3 else prior$effect_df
 
   # Long format. Prevalence: every sample of features with presences and
   # absences. Abundance: present samples of features with enough of them.
@@ -122,8 +145,14 @@
     rhs <- c(rhs, paste0("muP_", s), paste0("muA_", s),
              sprintf("f(dP_%s, wdP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$prev)",
                      s, s, J),
-             sprintf("f(eA_%s, weA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$between)",
-                     s, s, J))
+             if (effect_t) {
+               # precision tau_k * diag(w_jk); .bm_C is updated before every fit
+               sprintf(paste("f(eA_%s, weA_%s, model = \"generic0\", Cmatrix = .bm_C$eA_%s,",
+                             "hyper = .bm_hyper$between)"), s, s, s)
+             } else {
+               sprintf("f(eA_%s, weA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$between)",
+                       s, s, J)
+             })
     if (estimate_link) {
       # lambda_k * u_jk^P in the abundance part: INLA copy of the prevalence
       # effect. Without it (estimate_link = FALSE) lambda_k = 0 and the two
@@ -155,11 +184,20 @@
   stack$.bm_ntrials <- rep(1, N)
   n_j <- tabulate(abun$j, nbins = J)
   ctrl_family <- list(list(), list(hyper = list(prec = list(initial = 0, fixed = TRUE))))
+  # Weights w_jk of the t prior, one vector per exposure column; all 1 (the
+  # normal prior) at the start. Features without an abundance part keep 1.
+  exp_safe <- safe[is_exp]
+  w <- if (effect_t) stats::setNames(lapply(exp_safe, function(s) rep(1, J)), exp_safe) else
+    list()
   # One INLA fit. `predictor`: compute the linear predictor (needed only by
   # the "vb" updates); `theta`: hyperparameter mode of the previous fit, used
-  # as a warm start.
+  # as a warm start; `w`: weights of the t prior.
   run <- function(prec_j, config = FALSE, strategy = control$int_strategy,
-                  predictor = TRUE, theta = NULL) {
+                  predictor = TRUE, theta = NULL, w = list()) {
+    if (effect_t) {
+      environment(formula)$.bm_C <- stats::setNames(
+        lapply(w, function(v) Matrix::Diagonal(J, x = v)), paste0("eA_", names(w)))
+    }
     stack$.bm_scale <- c(rep(1, NP), prec_j[abun$j])
     INLA::inla(formula, data = stack, family = c("binomial", "gaussian"),
                Ntrials = .bm_ntrials, scale = .bm_scale,
@@ -195,43 +233,66 @@
   say <- if (is.function(control$say)) control$say else function(...) NULL
   t_start <- Sys.time()
   say(sprintf(paste("  %d INLA hyperparameters (%d exposure coefficient(s)",
-                    "x %s, plus random effects); residual variances",
+                    "x %s, plus random effects); residual variances%s",
                     "by \"vb\", stopping when they change less than %g%%."),
               (1 + estimate_link) * sum(is_exp) + 2 * sum(ft$hyper != "strata"),
               sum(is_exp), if (estimate_link) "lambda and tau" else "tau",
+              if (effect_t) sprintf(" and t(%g) effect weights ", effect_df) else " ",
               100 * control$vb_tol))
+  has <- n_j > 0
   repeat {
     vb_iter <- vb_iter + 1
     t0 <- Sys.time()
     prec_fit <- prec_j
-    fit <- run(prec_j, config = reuse, strategy = "eb", theta = theta)
+    w_fit <- w
+    fit <- run(prec_j, config = reuse, strategy = "eb", theta = theta, w = w)
     seconds[vb_iter] <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
     theta <- fit$mode$theta
     lp <- fit$summary.linear.predictor[NP + seq_len(NA_), ]
     ss <- as.vector(tapply((abun$y - lp$mean)^2 + lp$sd^2,
                            factor(abun$j, levels = seq_len(J)), sum))
-    has <- n_j > 0
     mom <- .bm_moderate_variances(ss[has] / n_j[has], n_j[has], prior$residual)
     new <- prec_j
     new[has] <- if (is.finite(mom$d0)) (mom$d0 + n_j[has]) / (mom$d0 * mom$s02 + ss[has]) else
       1 / mom$s02
-    change <- max(abs(new[has] / prec_j[has] - 1))
+    change_var <- max(abs(new[has] / prec_j[has] - 1))
+    step <- log(new[has]) - log(prec_j[has])
+    # Weights of the t prior: w_jk = (nu + 1) / (nu + tau_k E[e_jk^2]), with
+    # E[e_jk^2] from INLA's marginal of e_jk and tau_k at its mode.
+    w_new <- w
+    change_w <- 0
+    for (s in names(w)) {
+      tau <- exp(theta[[grep(paste0("precision for eA_", s, "$"), names(theta))[1]]])
+      re <- fit$summary.random[[paste0("eA_", s)]]
+      e2 <- re$mean^2 + re$sd^2
+      w_new[[s]][has] <- (effect_df + 1) / (effect_df + tau * e2[has])
+      change_w <- max(change_w, abs(w_new[[s]][has] / w[[s]][has] - 1))
+      step <- c(step, log(w_new[[s]][has]) - log(w[[s]][has]))
+    }
+    change <- max(change_var, change_w)
     changes[vb_iter] <- change
     # The updates converge linearly, each step a near-constant fraction r of
     # the previous one; extrapolating the remaining steps (Aitken), on the log
     # scale, saves iterations. Skipped once converged.
-    step <- log(new[has]) - log(prec_j[has])
-    if (!is.null(last_step) && change >= control$vb_tol) {
+    if (!is.null(last_step) && change >= control$vb_tol && length(step) == length(last_step)) {
       r <- sqrt(sum(step^2) / sum(last_step^2))
       if (is.finite(r) && r > 0 && r < 0.9) {
         r <- min(r, 0.8)
-        new[has] <- exp(log(new[has]) + r / (1 - r) * step)
+        f <- r / (1 - r)
+        new[has] <- exp(log(new[has]) + f * (log(new[has]) - log(prec_j[has])))
+        for (s in names(w)) {
+          w_new[[s]][has] <- exp(log(w_new[[s]][has]) +
+                                   f * (log(w_new[[s]][has]) - log(w[[s]][has])))
+        }
       }
     }
     last_step <- step
     prec_j <- new
-    say(sprintf("  vb iteration %d: largest change in the residual variances %.1f%% (%.0f s)",
-                vb_iter, 100 * change, seconds[vb_iter]))
+    w <- w_new
+    say(sprintf("  vb iteration %d: largest change in the residual variances %.1f%%%s (%.0f s)",
+                vb_iter, 100 * change_var,
+                if (effect_t) sprintf(", in the effect weights %.1f%%", 100 * change_w) else "",
+                seconds[vb_iter]))
     if (change < control$vb_tol || vb_iter >= control$vb_max_iter) break
   }
   if (change >= control$vb_tol) {
@@ -239,8 +300,9 @@
                 vb_iter))
   }
   if (reuse && change < control$vb_tol) {
-    # The last vb fit is the final fit, with the variances it used.
+    # The last vb fit is the final fit, with the variances (and weights) it used.
     prec_j <- prec_fit
+    w <- w_fit
     seconds <- c(seconds, final = 0)
     say(paste("  Variances converged: the last vb fit is the final fit.",
               "Computing the posterior summaries..."))
@@ -248,7 +310,7 @@
     say(sprintf("  Final fit (int_strategy = \"%s\")...", final_strategy))
     t0 <- Sys.time()
     fit <- run(prec_j, config = TRUE, strategy = final_strategy, predictor = FALSE,
-               theta = theta)
+               theta = theta, w = w)
     seconds <- c(seconds, final = as.numeric(difftime(Sys.time(), t0, units = "secs")))
     say(sprintf("  Final fit done (%.0f s). Computing the posterior summaries...",
                 seconds[["final"]]))
@@ -262,7 +324,13 @@
   attr(fit, "bm_residual_variance") <- stats::setNames(1 / prec_j, feats)
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
-                             df = stats::setNames(df_abun, feats), seconds = seconds)
+                             df = stats::setNames(df_abun, feats), seconds = seconds,
+                             effect_prior = if (effect_t) "t" else "normal",
+                             effect_df = if (effect_t) effect_df else NULL,
+                             effect_weights = if (effect_t) {
+                               matrix(unlist(w), J, length(w),
+                                      dimnames = list(feats, coef_cols[is_exp]))
+                             })
 
   # Effects as linear combinations of the latent field (see gaussian.R):
   #   exposure    beta^P_j = mu^P + u^P_j

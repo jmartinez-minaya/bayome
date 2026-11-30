@@ -137,6 +137,22 @@
 #'   comparison, not `coef`; with many non-zero samples the correction is
 #'   negligible. No correction when all variances are estimated equal
 #'   (`d0 = Inf`). `FALSE` gives the Gaussian summaries.
+#' @param effect_prior With `shrinkage = "joint"`, prior of the feature
+#'   deviations `e` of the abundance effects of the exposure (experimental):
+#'   * `"normal"` (default): `e ~ N(0, 1/tau)`, the same for every feature.
+#'     When few features change (sparse effects), `tau` is set by the many
+#'     null features and the large effects are shrunk towards the common
+#'     value.
+#'   * `"t"`: a Student t with `bm_prior(effect_df = )` degrees of freedom
+#'     (3 by default). Null features are shrunk as before, but large effects
+#'     much less. INLA needs Gaussian effects, so the t is fitted as a scale
+#'     mixture of normals: each feature gets a weight, updated by
+#'     variational ("vb") steps together with the residual variances (up to
+#'     30 INLA fits instead of 10). The uncertainty of the weights is not
+#'     carried into the effects, so the intervals of large effects of
+#'     features with few non-zero samples can be too narrow. The weights are
+#'     stored in `attr(fit$fits$joint, "bm_vb")$effect_weights` with
+#'     `save_models = TRUE`.
 #' @param median_comparison_abundance,median_comparison_prevalence Compare
 #'   each coefficient with the median of that coefficient across features
 #'   instead of with zero, as in `maaslin3()`. This corrects for
@@ -248,6 +264,7 @@ bayome <- function(input_data,
                      hierarchical_variance = c("vb", "plugin", "estimated"),
                      int_strategy = c("auto", "ccd", "grid", "eb"),
                      residual_t = TRUE,
+                     effect_prior = c("normal", "t"),
                      median_comparison_abundance = TRUE,
                      median_comparison_prevalence = FALSE,
                      median_comparison_abundance_threshold = 0,
@@ -284,6 +301,11 @@ bayome <- function(input_data,
     message("shrinkage = \"joint\" models both parts together; with evaluate_only, ",
             "shrinkage = \"hierarchical\" is used instead.")
     shrinkage <- "hierarchical"
+  }
+  effect_prior <- match.arg(effect_prior)
+  if (effect_prior == "t" && shrinkage != "joint") {
+    stop("effect_prior = \"t\" is only available with shrinkage = \"joint\" ",
+         "(and without evaluate_only).", call. = FALSE)
   }
   if (!inherits(prior, "bm_prior")) {
     stop("`prior` must be created with bm_prior().", call. = FALSE)
@@ -350,8 +372,11 @@ bayome <- function(input_data,
   }
   design_full <- get_design(parts)
   n_fixed <- ncol(design_full$X)
+  # The weights of the t effect prior converge more slowly than the residual
+  # variances alone: more "vb" iterations are allowed.
   control <- list(num.threads = paste0(cores, ":1"), int_strategy = int_strategy,
-                  vb_tol = 0.01, vb_max_iter = 10, residual_t = residual_t, say = say)
+                  vb_tol = 0.01, vb_max_iter = if (effect_prior == "t") 30 else 10,
+                  residual_t = residual_t, effect_prior = effect_prior, say = say)
 
   compare <- c(
     prevalence = median_comparison_prevalence && "prevalence" %in% parts,
@@ -549,7 +574,7 @@ bayome <- function(input_data,
         exposure = exposure,
         hierarchical_reference = hierarchical_reference,
         hierarchical_variance = hierarchical_variance, int_strategy = int_strategy,
-        residual_t = residual_t,
+        residual_t = residual_t, effect_prior = effect_prior,
         median_comparison_abundance = median_comparison_abundance,
         median_comparison_prevalence = median_comparison_prevalence,
         median_comparison_abundance_threshold = median_comparison_abundance_threshold,

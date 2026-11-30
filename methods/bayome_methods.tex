@@ -1,0 +1,440 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\E}{\operatorname{E}}
+
+\title{\textbf{bayome}: what the package does, step by step}
+\author{Methods notes}
+\date{28 November 2026}
+
+\begin{document}
+\sloppy
+\maketitle
+\tableofcontents
+\bigskip
+
+% ---------------------------------------------------------------------------
+\section{Overview}
+
+bayome estimates associations between metadata and microbiome features with a
+Bayesian two-part (hurdle) model fitted with R-INLA. The call mirrors
+\code{maaslin3::maaslin3()}: an existing MaAsLin3 call works after changing the
+function name, and the output has the same columns.
+
+The difference lies in the estimation. MaAsLin3 fits one model per feature and
+reports p-values. bayome fits all features together, shares information across
+features and between the two parts of the model, and summarises each effect by
+its posterior: mean, standard deviation, 95\% credible interval,
+$P(\text{effect}>0)$ and the local false sign rate (lfsr). The q-values are
+computed from the lfsr.
+
+The main function \code{bayome()} has three modes, chosen with \code{shrinkage}:
+\begin{itemize}
+  \item \code{"joint"} (default): one INLA model with both parts and all
+        features. This document focuses on it.
+  \item \code{"hierarchical"}: one INLA model per part with all features.
+  \item \code{"none"}: one INLA model per feature, no sharing.
+\end{itemize}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw, rounded corners=3pt, align=center, minimum width=3.1cm,
+              minimum height=1.0cm, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  node distance=0.55cm and 0.6cm]
+\node[box] (pre) {1. Pre-process\\\scriptsize normalise, filter, log2};
+\node[box, right=of pre] (mod) {2. Build hurdle\\\scriptsize model (stacked)};
+\node[box, right=of mod] (vb) {3--4. INLA fit +\\\scriptsize vb variances};
+\node[box, below=of vb] (sum) {5. Exact posterior\\\scriptsize summaries};
+\node[box, left=of sum] (med) {6--7. Median comparison\\\scriptsize + t correction};
+\node[box, left=of med] (q) {8. q-values,\\\scriptsize results};
+\draw[arr] (pre) -- (mod);
+\draw[arr] (mod) -- (vb);
+\draw[arr] (vb) to[loop right, looseness=4] node[right, font=\scriptsize, align=left]{repeat until\\variances\\change $<1\%$} (vb);
+\draw[arr] (vb) -- (sum);
+\draw[arr] (sum) -- (med);
+\draw[arr] (med) -- (q);
+\end{tikzpicture}
+\caption{Pipeline of \code{bayome(shrinkage = "joint")}. Section numbers refer
+to the steps below.}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Step 1: pre-processing}
+
+The pipeline follows MaAsLin3: normalise, filter, transform, then fit
+(\code{R/preprocess.R}, \code{R/bayome.R}).
+
+\begin{enumerate}
+  \item \textbf{Align samples.} The feature table may have samples in rows or
+        columns; the orientation is detected from which dimension's names match
+        the metadata row names. Only samples present in both tables are kept.
+  \item \textbf{Reference levels.} \code{reference = "diagnosis,nonIBD"} relevels
+        the factor, as in MaAsLin3.
+  \item \textbf{Incomplete metadata.} Samples with missing values in any
+        variable of the model are dropped.
+  \item \textbf{Normalise.} \code{TSS} (relative abundance), \code{CLR}
+        (log minus the log geometric mean of the non-zero values) or
+        \code{NONE}. Values at or below \code{zero\_threshold} become
+        \code{NA}. From here on \code{NA} means \emph{absent}.
+  \item \textbf{Filter.} Features are kept if the number of samples above
+        \code{min\_abundance} lies in
+        $(n\cdot\code{min\_prevalence},\, n\cdot\code{max\_prevalence}]$
+        and their variance exceeds \code{min\_variance}.
+  \item \textbf{Transform.} \code{LOG} gives $\log_2$ of the non-zero values;
+        \code{PLOG} and \code{NONE} are also available.
+  \item \textbf{Standardise.} With \code{standardize = TRUE}, continuous
+        fixed-effect covariates (more than two distinct values) are z-scored.
+\end{enumerate}
+
+Each feature $j$ then contributes two responses per sample $i$:
+\[
+  z_{ij} = \mathbf{1}\{y_{ij}\ \text{present}\}, \qquad
+  y_{ij} = \log_2(\text{normalised abundance}) \ \text{(present samples only)}.
+\]
+
+\paragraph{Which features enter which part.} A feature enters the
+\emph{prevalence} part only if it has both presences and absences, and the
+\emph{abundance} part only if it has more than $p+1$ non-zero samples ($p$ = number
+of fixed-effect columns). Features that fail a check get a row with an
+\code{error} message for that part.
+
+% ---------------------------------------------------------------------------
+\section{Step 2: the two-part model}
+
+\subsection{Joint model (\code{shrinkage = "joint"})}
+
+Covariates are split into the \emph{exposure} (argument \code{exposure};
+default: the first variable of the formula) with columns $k$, and
+\emph{adjustment} covariates with columns $l$. For feature $j$ and sample $i$
+(\code{R/joint.R}):
+\begin{align*}
+\text{prevalence:}\quad
+  \operatorname{logit} P(z_{ij}=1) &= a^P_j
+     + \sum_k x_{ik}\,\bigl(\mu^P_k + u^P_{jk}\bigr)
+     + \sum_l w_{il}\, g^P_{jl} + \text{r.e.}^P_i, \\
+\text{abundance:}\quad
+  y_{ij} &\sim N\Bigl(a^A_j
+     + \sum_k x_{ik}\,\bigl(\mu^A_k + \lambda_k u^P_{jk} + e_{jk}\bigr)
+     + \sum_l w_{il}\, g^A_{jl} + \text{r.e.}^A_i,\ \sigma_j^2\Bigr).
+\end{align*}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Term & Prior & Role \\
+\midrule
+$a^P_j, a^A_j$ & iid $N(0, e^{10})$ & free intercept per feature and part \\
+$\mu^P_k$ & $N(0, 2.5^2)$ & common prevalence effect \\
+$\mu^A_k$ & $N(0, 10^2)$ & common abundance effect \\
+$u^P_{jk}$ & $N(0, 2.5^2)$, fixed & feature prevalence deviation (no pooling) \\
+$\lambda_k$ & $N(0, 1)$ & prevalence--abundance link (INLA \code{copy}) \\
+$e_{jk}$ & $N(0, 1/\tau_k)$, PC prior on $\tau_k$ & feature abundance deviation (pooled) \\
+$g^P_{jl}, g^A_{jl}$ & $N(0, 2.5^2)$, fixed & adjustment effects, per feature and part \\
+r.e. & PC prior on precision & formula random effects, one copy per part \\
+$\sigma^2_j$ & scaled-Inv-$\chi^2(d_0, s_0^2)$ & residual variance (Step 3) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The coefficients reported for the exposure are
+\[
+  \beta^P_{jk} = \mu^P_k + u^P_{jk}, \qquad
+  \beta^A_{jk} = \mu^A_k + \lambda_k u^P_{jk} + e_{jk},
+\]
+and for an adjustment covariate simply $g^P_{jl}$ and $g^A_{jl}$.
+
+Key ideas:
+\begin{itemize}
+  \item \textbf{Link.} The abundance effect of feature $j$ is shrunk towards
+        $\lambda_k$ times its prevalence effect. $\lambda_k$ is estimated from
+        all features, so the abundance data inform the prevalence effects and
+        vice versa. With \code{joint\_link = "none"}, $\lambda_k=0$. The link is
+        switched off for features that are not in the prevalence part.
+  \item \textbf{Pooling.} $e_{jk}$ shares its variance $1/\tau_k$ across
+        features, so abundance effects with little data are shrunk.
+  \item \textbf{Hyperparameters.} Only $\lambda_k$ and $\tau_k$ per exposure
+        column plus the random-effect precisions. Adjustment covariates add
+        none.
+  \item \textbf{Random effects} of the formula (e.g. \code{(1|subject)}) get
+        one copy per part, replicated per feature with shared variances.
+  \item \code{ordered()} terms are not supported yet in this mode.
+\end{itemize}
+
+\subsection{Other modes}
+
+\begin{itemize}
+  \item \textbf{\code{"hierarchical"}} (\code{R/shrinkage.R}): one INLA model per
+        part. Without median comparison $\beta_{jk}\sim N(0,\tau_k^{-1})$; with it
+        $\beta_{jk} = \mu_k + u_{jk}$, $u_{jk}\sim N(0,\tau_k^{-1})$. No link
+        between parts. Residual variances by \code{"vb"} (default),
+        \code{"plugin"} (\code{lm()} per feature) or \code{"estimated"} (one
+        Gaussian likelihood per feature). Used automatically when
+        \code{evaluate\_only} is set.
+  \item \textbf{\code{"none"}} (\code{R/hurdle.R}): one hurdle model per
+        feature, both parts stacked in one INLA call, with optional
+        \code{link = "shared"} random intercepts. Draws for the median
+        comparison come from the INLA marginals.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Step 3: residual variances (\code{"vb"})}
+
+INLA would need one hyperparameter per feature to estimate every $\sigma_j^2$,
+which is slow with hundreds of features. Instead, bayome alternates INLA with
+conjugate mean-field variational updates.
+
+\begin{enumerate}
+  \item \textbf{Start.} For each feature, the residual variance of a
+        least-squares fit of its abundance on the fixed effects, moderated
+        towards a common value as in limma.
+  \item \textbf{INLA fit} with the Gaussian precision fixed at 1 and the
+        observation \code{scale} set to $\E[1/\sigma_j^2]$.
+  \item \textbf{Expected residual sum of squares} from the fitted linear
+        predictor $\eta$, including its uncertainty:
+        \[
+          SS_j = \sum_{i:\,y_{ij}\ \text{present}}
+                 \bigl[(y_{ij} - \E\eta_{ij})^2 + \Var\eta_{ij}\bigr].
+        \]
+  \item \textbf{Common prior.} $\sigma_j^2 \sim$ scaled-Inv-$\chi^2(d_0, s_0^2)$,
+        either fixed by \code{bm\_prior(residual = c(d0, s0\_2))} or estimated
+        from all features by the method of moments (limma's \code{fitFDist}):
+        with $s_j^2 = SS_j/n_j$ and $e_j = \log s_j^2 - \psi(n_j/2) + \log(n_j/2)$,
+        \[
+          \psi'(d_0/2) = \Var(e_j) - \overline{\psi'(n_j/2)}, \qquad
+          \log s_0^2 = \bar e + \psi(d_0/2) - \log(d_0/2).
+        \]
+        If the right-hand side is not positive, $d_0=\infty$ (all variances equal).
+  \item \textbf{Update.} The variational posterior is
+        $q(\sigma_j^2) = $ scaled-Inv-$\chi^2(d_0+n_j,\ \cdot)$ and
+        \[
+          \E[1/\sigma_j^2] = \frac{d_0 + n_j}{d_0 s_0^2 + SS_j}.
+        \]
+  \item \textbf{Acceleration.} The updates converge linearly; an Aitken
+        extrapolation on the log scale (ratio capped at 0.8) skips several
+        iterations.
+  \item \textbf{Stop} when the largest relative change in the precisions is
+        below 1\%, or after 10 INLA fits.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Step 4: the INLA fit}
+
+\begin{itemize}
+  \item \textbf{Stacked data.} One long data set: prevalence rows (all samples
+        of the features in that part) followed by abundance rows (present
+        samples only), with a two-column response and two likelihoods
+        (\code{binomial}, \code{gaussian}). Each latent term is switched on in
+        its own part by a zero/one weight.
+  \item \textbf{Integration strategy.} With \code{int\_strategy = "auto"} the
+        joint model uses \code{"eb"}: only the posterior mode of the
+        hyperparameters. With many features they are well estimated, and
+        integrating over them (\code{"ccd"}) changes the results little but
+        costs one fit per integration point.
+  \item \textbf{Warm start.} Each vb fit starts from the previous
+        hyperparameter mode.
+  \item \textbf{No extra final fit.} With \code{"eb"}, the vb fits store their
+        latent Gaussian (\code{config = TRUE}). Once the variances have
+        converged, the last vb fit is the final fit, with the variances it
+        used. A separate final fit is run only for \code{"ccd"}/\code{"grid"}
+        or if vb did not converge.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Step 5: exact posterior summaries}
+
+Earlier versions summarised the effects with \code{INLA::inla.posterior.sample()}.
+bayome now reads INLA's Gaussian approximation of the latent field directly
+(\code{R/gaussian.R}).
+
+For each hyperparameter configuration $c$ INLA stores
+$x \mid \theta_c \sim N(m_c, Q_c^{-1})$ and $\log \pi(\theta_c \mid y)$. With
+\code{"eb"} there is a single configuration; otherwise the posterior is a
+mixture with weights $\omega_c \propto \exp\log\pi(\theta_c\mid y)$.
+
+Every reported coefficient is a linear combination $a = W^\top x$, one column
+of $W$ per feature (for example $\beta^A_{jk}$ uses the columns of $\mu^A_k$,
+$e_{jk}$ and, with weight 1, the copy $\lambda_k u^P_{jk}$). Within
+configuration $c$:
+\[
+  \E(a) = W^\top m_c, \qquad
+  \Var(a) = w^\top Q_c^{-1} w = \bigl\lVert L_c^{-1} P_c w \bigr\rVert^2,
+  \qquad P_c^\top L_c L_c^\top P_c = Q_c,
+\]
+from one sparse Cholesky factorisation (\code{Matrix::Cholesky}). INLA's stored
+selected inverse is not enough: it lacks covariances such as
+$\operatorname{Cov}(\mu_k, u_{jk})$.
+
+\begin{itemize}
+  \item \textbf{Mean and sd} of the mixture: $\sum_c \omega_c m_{c}$ and the law
+        of total variance.
+  \item \textbf{Quantiles} (2.5\%, 97.5\%): bisection on the mixture CDF
+        (closed form with one configuration).
+  \item \textbf{$P(a>0)$} $=\sum_c \omega_c\,\Phi(m_c/s_c)$ and
+        $\text{lfsr} = \min\{P(a>0), P(a<0)\}$.
+  \item \textbf{$\lambda_k$} is reported as the weighted mean of its
+        hyperparameter over configurations (the mode with \code{"eb"}).
+\end{itemize}
+
+These summaries are exact under INLA's approximation and match INLA's own
+marginals to about $10^{-5}$.
+
+% ---------------------------------------------------------------------------
+\section{Step 6: median comparison (compositionality)}
+
+With relative abundances, when some features increase the others appear to
+decrease. As in MaAsLin3, each coefficient is compared with its median across
+features instead of zero (on by default for abundance, off for prevalence).
+
+\begin{enumerate}
+  \item Draw $S \le 1000$ joint samples of all $\beta_{jk}$ from the latent
+        Gaussian: $x = m_c + P_c^\top L_c^{-\top} z$, $z\sim N(0,I)$, with the
+        configuration chosen by its weight. Draws use R's RNG, so
+        \code{set.seed()} makes them reproducible.
+  \item For each draw $s$: $M_k^{(s)} = \operatorname{median}_j \beta^{(s)}_{jk}$
+        and $\delta^{(s)}_{jk} = \beta^{(s)}_{jk} - M_k^{(s)}$.
+  \item $\code{prob\_positive} = \overline{\mathbf{1}\{\delta>0\}}$,
+        $\code{lfsr} = \min\{\overline{\mathbf{1}\{\delta\le0\}},\overline{\mathbf{1}\{\delta\ge0\}}\}$,
+        $\code{null\_hypothesis} = \overline{M_k}$.
+  \item With \code{subtract\_median = TRUE}, \code{coef}, \code{stderr} and the
+        interval also describe $\delta$; otherwise they stay exact for $\beta$.
+\end{enumerate}
+
+Because the draws are joint, $\delta$ includes the uncertainty of the median and
+the correlation between features (through the shared $\mu_k$, $\lambda_k$ and
+random effects).
+
+In \code{"hierarchical"} mode, \code{hierarchical\_reference = "mean"} uses the
+latent centre $\mu_k$ instead: the corrected effect is $u_{jk}$, whose INLA
+marginal is exact and needs no draws. \code{"median"} uses the draws as above.
+In \code{"none"} mode, draws come from each feature's independent marginals, and
+the thresholds \code{median\_comparison\_*\_threshold} are applied.
+
+% ---------------------------------------------------------------------------
+\section{Step 7: Student-t correction (\code{residual\_t})}
+
+INLA treats each $\sigma_j^2$ as known (fixed at its vb estimate), so features
+with few non-zero samples get intervals that are too narrow. With
+\code{residual\_t = TRUE} (default, joint mode only), averaging over
+$q(\sigma_j^2)$ turns the part of the effect proportional to $\sigma_j^2$ into
+a Student $t$ with
+\[
+  \nu_j = d_0 + n_j
+\]
+degrees of freedom, as in limma's moderated $t$. No correction if $d_0=\infty$.
+
+Only the part that depends on $\sigma_j^2$ is inflated. For the exposure it is
+$a_{\text{s}} = \mu^A_k + e_{jk}$ (not the prevalence copy $\lambda_k u^P_{jk}$);
+for adjustment covariates it is all of $g^A_{jl}$. With $V=\Var(\beta)$ and
+$V_a = \min\{\Var(a_{\text{s}}), V\}$, a Welch--Satterthwaite approximation gives
+\[
+  \nu_{\text{eff}} = \nu_j\,(V/V_a)^2, \qquad
+  \Var_t(\beta) = V + \frac{2V_a}{\nu_j - 2},
+\]
+and the summaries use a scaled $t_{\nu_{\text{eff}}}$ with that variance. In the
+draws, the deviation of $a_{\text{s}}$ from its mean is multiplied by
+$\sqrt{\nu_j/\chi^2_{\nu_j}}$, one $\chi^2$ per feature and draw.
+
+The correction changes \code{stderr}, the interval, \code{prob\_positive},
+\code{lfsr} and the median comparison, not \code{coef}. $\nu_j>2$ always holds,
+because the abundance part needs more than $p+1$ non-zero samples.
+
+% ---------------------------------------------------------------------------
+\section{Step 8: q-values and output}
+
+The q-values are computed \emph{separately for each coefficient} (e.g.
+\code{diagnosisCD}) and model part, so covariates with many associations do not
+lend discoveries to others (MaAsLin3 pools them).
+
+\begin{center}
+\begin{tabular}{@{}lp{10.5cm}@{}}
+\toprule
+\code{selection} & Rule \\
+\midrule
+\code{"bh\_lfsr"} (default) & Benjamini--Hochberg on $2\cdot\text{lfsr}$. Joint:
+  $\operatorname{pbeta}(\min(p^P, p^A), 1, 2)$, then BH, as MaAsLin3. Kept the FDR
+  at the nominal level in simulations. \\
+\code{"rope"} & $P(|\delta|\le\code{rope\_delta})$ from a normal approximation;
+  q-value = running mean of the sorted probabilities. \\
+\code{"lfsr"} & Running mean of the sorted lfsr (Bayesian false sign rate). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The result is an object of class \code{bayome} with \code{results} (columns
+\code{feature}, \code{metadata}, \code{value}, \code{name}, \code{coef},
+\code{stderr}, \code{lower\_95}, \code{upper\_95}, \code{prob\_positive},
+\code{lfsr}, \code{qval\_individual}, \code{lfsr\_joint}, \code{qval\_joint},
+\code{null\_hypothesis}, \code{error}, \code{model}, \code{N},
+\code{N\_not\_zero}), the estimated \code{lambda}, optional INLA fits, the
+processed data and the settings. With \code{output}, \code{all\_results.tsv}
+and \code{significant\_results.tsv} are written. Plot helpers live in
+\code{R/plot.R}.
+
+% ---------------------------------------------------------------------------
+\section{Performance and validation}
+
+Benchmark on the data in \code{benchmarks/bench.R} (328 features):
+
+\begin{center}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Version & joint (s) & hierarchical (s) \\
+\midrule
+With \code{inla.posterior.sample()} & 12.2 & $\approx$14 \\
+Exact moments + own draws & 8.7 & $\approx$6--8 \\
++ reuse of the last vb fit & 5.2 & -- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item The new summaries match INLA's marginals to about $10^{-5}$; the
+        sampled ones deviated by up to 0.045.
+  \item Hierarchical results are unchanged up to Monte Carlo noise.
+  \item \code{tests/testthat/test-gaussian.R} checks the exact moments against
+        \code{solve(Q)}, the covariance of the draws, mixture quantiles, the
+        median comparison, agreement with INLA marginals (\code{"auto"} and
+        \code{"ccd"}) and the t correction.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Open issues}
+
+\begin{enumerate}
+  \item \textbf{t correction and the prior on $e_{jk}$.} limma's $t$ assumes
+        $\Var(\beta\mid\sigma^2)\propto\sigma^2$, which holds when $\beta$ has no
+        prior. Here $e_{jk}\sim N(0,1/\tau_k)$, so
+        $\Var(e_{jk}\mid y)\approx 1/(n_j/\sigma_j^2 + \tau_k)$. For sparse
+        features the prior dominates and the full $t$ over-corrects. A fix:
+        inflate only the data-driven share $(1-\kappa_j)$ of the variance, with
+        $\kappa_j = \Var_{\text{post}}/\Var_{\text{prior}}$.
+  \item \textbf{$\mu^A_k$ in the scaled part.} $\Var(\mu^A_k)$ depends on all
+        $\sigma^2$, not on $\sigma_j^2$. In the draws each feature gets its own
+        $\chi^2$ multiplier on the shared deviation of $\mu^A_k$, so it no longer
+        cancels in $\delta = \beta_j - \text{median}$. Scaling only $e_{jk}$
+        would avoid this.
+  \item \textbf{Clipping $V_a\le V$.} The covariance between the copy
+        $\lambda_k u^P_{jk}$ and $e_{jk}$ can be negative (about $-0.05$ in the
+        benchmark), so $V_a>V$ is possible and the clipping under-corrects.
+  \item \textbf{No t correction in \code{"hierarchical"}} with \code{"vb"}, which
+        has the same issue.
+  \item \textbf{Thresholds.} \code{median\_comparison\_*\_threshold} is only used
+        in \code{"none"} mode; joint and hierarchical use threshold 0.
+  \item \textbf{Monte Carlo noise} with \code{subtract\_median = TRUE} for rare
+        features (at most 1000 draws).
+  \item \code{ordered()} terms are not supported in \code{"joint"} or
+        \code{"hierarchical"}; \code{link = "shared"} is ignored there.
+\end{enumerate}
+
+\end{document}

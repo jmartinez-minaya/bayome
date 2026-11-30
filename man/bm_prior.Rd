@@ -11,7 +11,8 @@ bm_prior(
   fixed_sd_prevalence = 2.5,
   fixed_sd_abundance = 10,
   adjustment_sd = 2.5,
-  residual = NULL
+  residual = NULL,
+  effect_df = 3
 )
 }
 \arguments{
@@ -56,13 +57,19 @@ weight of the prior in observations: small values (1 to 3) leave each
 feature with almost its own variance; large values pull every
 variance towards \code{s0_2}.
 }}
+
+\item{effect_df}{Degrees of freedom of the Student t prior of the feature
+deviations of the abundance effects, used with
+\code{bayome(effect_prior = "t")}. Small values (3, the default) give heavy
+tails: large effects are barely shrunk. Large values approach the
+normal prior.}
 }
 \value{
 An object of class \code{bm_prior}: a list with \code{hyper} (the \code{hyper}
 lists passed to INLA's \code{f()}), \code{fixed} (prior precisions of the
 fixed effects for the \code{prevalence} and \code{abundance} parts, and of the
-per-feature \code{adjustment} effects) and \code{residual} (\code{NULL} or
-\code{c(d0 = , s0_2 = )}).
+per-feature \code{adjustment} effects), \code{residual} (\code{NULL} or
+\code{c(d0 = , s0_2 = )}) and \code{effect_df}.
 }
 \description{
 Collects the priors used by bayome. Precisions of random effects and of
@@ -72,4 +79,5 @@ Collects the priors used by bayome. Precisions of random effects and of
 \examples{
 bm_prior(random = c(0.5, 0.01))
 bm_prior(residual = c(3, 1))
+bm_prior(effect_df = 5)
 }

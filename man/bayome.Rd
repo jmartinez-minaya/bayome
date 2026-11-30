@@ -34,6 +34,7 @@ bayome(
   hierarchical_variance = c("vb", "plugin", "estimated"),
   int_strategy = c("auto", "ccd", "grid", "eb"),
   residual_t = TRUE,
+  effect_prior = c("normal", "t"),
   median_comparison_abundance = TRUE,
   median_comparison_prevalence = FALSE,
   median_comparison_abundance_threshold = 0,
@@ -191,6 +192,25 @@ the credible interval, \code{prob_positive}, \code{lfsr} and the median
 comparison, not \code{coef}; with many non-zero samples the correction is
 negligible. No correction when all variances are estimated equal
 (\code{d0 = Inf}). \code{FALSE} gives the Gaussian summaries.}
+
+\item{effect_prior}{With \code{shrinkage = "joint"}, prior of the feature
+deviations \code{e} of the abundance effects of the exposure (experimental):
+\itemize{
+\item \code{"normal"} (default): \code{e ~ N(0, 1/tau)}, the same for every feature.
+When few features change (sparse effects), \code{tau} is set by the many
+null features and the large effects are shrunk towards the common
+value.
+\item \code{"t"}: a Student t with \code{bm_prior(effect_df = )} degrees of freedom
+(3 by default). Null features are shrunk as before, but large effects
+much less. INLA needs Gaussian effects, so the t is fitted as a scale
+mixture of normals: each feature gets a weight, updated by
+variational ("vb") steps together with the residual variances (up to
+30 INLA fits instead of 10). The uncertainty of the weights is not
+carried into the effects, so the intervals of large effects of
+features with few non-zero samples can be too narrow. The weights are
+stored in \code{attr(fit$fits$joint, "bm_vb")$effect_weights} with
+\code{save_models = TRUE}.
+}}
 
 \item{median_comparison_abundance, median_comparison_prevalence}{Compare
 each coefficient with the median of that coefficient across features
