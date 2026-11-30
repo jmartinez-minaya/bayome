@@ -36,10 +36,32 @@
 # features, computed on joint draws from INLA's Gaussian approximation of
 # the latent field (gaussian.R); all other summaries are computed exactly
 # from that approximation, without sampling.
+#
+# Model types (`model_type`): nested models, each adding one way of sharing
+# information across features to the previous one. NULL keeps the model
+# above (type IV without pooled adjustment effects).
+#   "0"    nothing shared: e_jk ~ N(0, 1 / prec_adj) fixed, adjustment
+#          effects fixed, no lambda, and each feature's own residual
+#          variance (d0 = 0; the t correction uses nu_j = n_j - p)
+#   "I"    + residual variances moderated across features (d0, s0^2)
+#   "II"   + adjustment effects pooled across features, in both parts and
+#          separately: g_jl = m_l + h_jl, h_jl ~ N(0, 1 / tau_l), with a
+#          common mean m_l (fixed effect) and tau_l estimated (PC prior)
+#   "III"  + exposure deviations in the abundance pooled: e_jk ~ N(0, 1 / tau_k)
+#   "IV"   + the prevalence-abundance link lambda_k
+# The prevalence effects of the exposure, u_jk^P, are never pooled.
+
+.bm_model_types <- c("0", "I", "II", "III", "IV")
 
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design_full, prior,
                           compare, subtract_median, control, n_draws = 1000,
-                          exposure_cols = NULL, estimate_link = TRUE) {
+                          exposure_cols = NULL, estimate_link = TRUE,
+                          model_type = NULL) {
+  level <- if (is.null(model_type)) NA else match(model_type, .bm_model_types) - 1
+  moderate <- is.na(level) || level >= 1
+  pool_adj <- !is.na(level) && level >= 2
+  pool_exp <- is.na(level) || level >= 3
+  if (!is.na(level)) estimate_link <- level >= 4
   if (any(model$terms$type == "ordered")) {
     stop("ordered() is not supported yet with shrinkage = \"joint\".", call. = FALSE)
   }
@@ -99,16 +121,25 @@
     x <- X[rows$i, coef_cols[k]]
     s <- safe[k]
     if (!is_exp[k]) {
-      # Adjustment covariate: one effect per feature and part, fixed prior.
+      # Adjustment covariate: one effect per feature and part, with a fixed
+      # prior or (pool_adj) pooled across features around a common mean.
       stack[[paste0("gP_", s)]] <- rows$j
       stack[[paste0("wgP_", s)]] <- x * isP
       stack[[paste0("gA_", s)]] <- rows$j
       stack[[paste0("wgA_", s)]] <- x * isA
+      h <- if (pool_adj) "between" else "adj"
       rhs <- c(rhs,
-               sprintf("f(gP_%s, wgP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$adj)",
-                       s, s, J),
-               sprintf("f(gA_%s, wgA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$adj)",
-                       s, s, J))
+               sprintf("f(gP_%s, wgP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$%s)",
+                       s, s, J, h),
+               sprintf("f(gA_%s, wgA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$%s)",
+                       s, s, J, h))
+      if (pool_adj) {
+        stack[[paste0("mgP_", s)]] <- x * isP
+        stack[[paste0("mgA_", s)]] <- x * isA
+        prec[[paste0("mgP_", s)]] <- prior$fixed$prevalence
+        prec[[paste0("mgA_", s)]] <- prior$fixed$abundance
+        rhs <- c(rhs, paste0("mgP_", s), paste0("mgA_", s))
+      }
       next
     }
     stack[[paste0("muP_", s)]] <- x * isP
@@ -122,8 +153,8 @@
     rhs <- c(rhs, paste0("muP_", s), paste0("muA_", s),
              sprintf("f(dP_%s, wdP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$prev)",
                      s, s, J),
-             sprintf("f(eA_%s, weA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$between)",
-                     s, s, J))
+             sprintf("f(eA_%s, weA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$%s)",
+                     s, s, J, if (pool_exp) "between" else "adj"))
     if (estimate_link) {
       # lambda_k * u_jk^P in the abundance part: INLA copy of the prevalence
       # effect. Without it (estimate_link = FALSE) lambda_k = 0 and the two
@@ -194,11 +225,17 @@
   last_step <- NULL
   say <- if (is.function(control$say)) control$say else function(...) NULL
   t_start <- Sys.time()
-  say(sprintf(paste("  %d INLA hyperparameters (%d exposure coefficient(s)",
-                    "x %s, plus random effects); residual variances",
-                    "by \"vb\", stopping when they change less than %g%%."),
-              (1 + estimate_link) * sum(is_exp) + 2 * sum(ft$hyper != "strata"),
-              sum(is_exp), if (estimate_link) "lambda and tau" else "tau",
+  n_hyper <- (pool_exp + estimate_link) * sum(is_exp) + 2 * pool_adj * sum(!is_exp) +
+    2 * sum(ft$hyper != "strata")
+  say(sprintf(paste("  %s%d INLA hyperparameters (exposure: %s; adjustment: %s; plus random",
+                    "effects); residual variances by \"vb\"%s, stopping when they change",
+                    "less than %g%%."),
+              if (is.na(level)) "" else sprintf("Model type %s: ", model_type),
+              n_hyper,
+              if (pool_exp && estimate_link) "lambda and tau" else if (pool_exp) "tau" else
+                "not pooled",
+              if (pool_adj) "pooled, one tau per column and part" else "not pooled",
+              if (moderate) ", moderated" else ", one per feature",
               100 * control$vb_tol))
   repeat {
     vb_iter <- vb_iter + 1
@@ -211,10 +248,19 @@
     ss <- as.vector(tapply((abun$y - lp$mean)^2 + lp$sd^2,
                            factor(abun$j, levels = seq_len(J)), sum))
     has <- n_j > 0
-    mom <- .bm_moderate_variances(ss[has] / n_j[has], n_j[has], prior$residual)
     new <- prec_j
-    new[has] <- if (is.finite(mom$d0)) (mom$d0 + n_j[has]) / (mom$d0 * mom$s02 + ss[has]) else
-      1 / mom$s02
+    if (moderate) {
+      mom <- .bm_moderate_variances(ss[has] / n_j[has], n_j[has], prior$residual)
+      new[has] <- if (is.finite(mom$d0)) {
+        (mom$d0 + n_j[has]) / (mom$d0 * mom$s02 + ss[has])
+      } else {
+        1 / mom$s02
+      }
+    } else {
+      # model type 0: each feature's own variance, E[1 / sigma_j^2] = n_j / SS_j
+      mom <- list(d0 = 0, s02 = NA_real_)
+      new[has] <- n_j[has] / ss[has]
+    }
     change <- max(abs(new[has] / prec_j[has] - 1))
     changes[vb_iter] <- change
     # The updates converge linearly, each step a near-constant fraction r of
@@ -257,28 +303,45 @@
   # of feature j get nu_j = d0 + n_j degrees of freedom, those of
   # q(sigma_j^2). No correction with d0 = Inf (all variances equal) or
   # residual_t = FALSE.
-  df_abun <- if (!isFALSE(control$residual_t) && is.finite(mom$d0)) mom$d0 + n_j else
+  # Model type 0 (no moderation): nu_j = n_j - p, the residual degrees of
+  # freedom of a least-squares fit with the p columns of the design, as in
+  # a per-feature linear model (bayome() gives these features at least
+  # p + 3 non-zero samples, so nu_j > 2).
+  df_abun <- if (isFALSE(control$residual_t)) {
     rep(Inf, J)
+  } else if (!moderate) {
+    ifelse(n_j > 0, pmax(n_j - ncol(X), 3), Inf)
+  } else if (is.finite(mom$d0)) {
+    mom$d0 + n_j
+  } else {
+    rep(Inf, J)
+  }
   attr(fit, "bm_residual_variance") <- stats::setNames(1 / prec_j, feats)
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
-                             df = stats::setNames(df_abun, feats), seconds = seconds)
+                             df = stats::setNames(df_abun, feats), seconds = seconds,
+                             model_type = if (is.na(level)) NULL else model_type)
 
   # Effects as linear combinations of the latent field (see gaussian.R):
   #   exposure    beta^P_j = mu^P + u^P_j
   #               beta^A_j = mu^A + lambda u^P_j + e_j, where lambda u^P_j is
   #               INLA's copy of u^P_j (dPc), used only for the features in
   #               the prevalence part;
-  #   adjustment  beta_j = g_j, one per part.
+  #   adjustment  beta_j = g_j, one per part (m + h_j when pooled, model
+  #               types II-IV).
   # Means, sds, intervals and P(> 0) are exact under INLA's Gaussian
   # approximation; joint draws are only made for the median comparison.
   # Abundance effects get the t correction for the uncertainty of sigma_j^2,
   # applied only to the part that depends on it: mu^A + e_j (exposure) or g_j
   # (adjustment), not the prevalence copy lambda u^P_j.
   g <- .bm_latent_gaussian(fit)
-  theta_w <- vapply(g$configs, function(z) z$theta, numeric(length(g$configs[[1]]$theta)))
-  theta_w <- if (is.matrix(theta_w)) as.numeric(theta_w %*% g$weights) else
-    sum(theta_w * g$weights)
+  # (model type 0 without random effects has no hyperparameters)
+  n_theta <- length(g$configs[[1]]$theta)
+  theta_w <- numeric()
+  if (n_theta > 0) {
+    tw <- vapply(g$configs, function(z) as.numeric(z$theta), numeric(n_theta))
+    theta_w <- if (is.matrix(tw)) as.numeric(tw %*% g$weights) else sum(tw * g$weights)
+  }
   theta_names <- names(g$configs[[1]]$theta)
   info <- design_full$coef_info
   info <- info[info$column != "(Intercept)", , drop = FALSE]
@@ -301,7 +364,9 @@
       if (!any(take)) next
       jj <- which(take)
       terms <- if (!is_exp[k]) {
-        list(list(tag = paste0(if (part == "prevalence") "gP_" else "gA_", s), index = jj))
+        p1 <- if (part == "prevalence") "P_" else "A_"
+        c(if (pool_adj) list(list(tag = paste0("mg", p1, s), index = 1)),
+          list(list(tag = paste0("g", p1, s), index = jj)))
       } else if (part == "prevalence") {
         list(list(tag = paste0("muP_", s), index = 1),
              list(tag = paste0("dP_", s), index = jj))

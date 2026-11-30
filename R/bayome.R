@@ -80,6 +80,31 @@
 #'
 #'   Not used by the other `shrinkage` options, whose parts are always
 #'   separate.
+#' @param model_type With `shrinkage = "joint"`, one of five nested models,
+#'   each adding one way of sharing information across features to the
+#'   previous one (`NULL`, the default, keeps the `"joint"` model described
+#'   above). All of them fit both parts in one INLA model, with the median
+#'   comparison and, unless `residual_t = FALSE`, the t correction:
+#'   * `"0"`: nothing shared, as one model per feature (MaAsLin3's model,
+#'     fitted the Bayesian way). Exposure and adjustment effects get one
+#'     effect per feature and part with a fixed `N(0, 2.5^2)` prior, and each
+#'     feature its own residual variance. The t correction then uses
+#'     `n_j - p` degrees of freedom (`p`: columns of the design), so the
+#'     abundance part needs at least `p + 3` non-zero samples.
+#'   * `"I"`: + residual variances moderated across features, as in limma
+#'     (`d0`, `s0^2`; see `residual_t`).
+#'   * `"II"`: + adjustment effects pooled across features, in each part
+#'     separately: `g_jl = m_l + h_jl`, `h_jl ~ N(0, 1/tau_l)`, with a common
+#'     mean `m_l` and `tau_l` estimated (PC prior, as `random` in
+#'     [bm_prior()]). Shrinks the adjustment effects of features with little
+#'     data towards the common effect, not towards 0.
+#'   * `"III"`: + abundance effects of the exposure pooled across features,
+#'     `e ~ N(0, 1/tau)` (as in `"joint"`).
+#'   * `"IV"`: + the prevalence-abundance link `lambda` (as in `"joint"`):
+#'     the full model.
+#'
+#'   The prevalence effects of the exposure are never pooled. `joint_link`
+#'   is ignored when `model_type` is given.
 #' @param exposure With `shrinkage = "joint"`, the variable(s) of interest:
 #'   names of fixed-effect variables of the formula (for example
 #'   `"diagnosis"`). Their coefficients get the full joint structure (link
@@ -243,6 +268,7 @@ bayome <- function(input_data,
                      link = c("none", "shared"),
                      shrinkage = c("joint", "none", "hierarchical"),
                      joint_link = c("estimated", "none"),
+                     model_type = NULL,
                      exposure = NULL,
                      hierarchical_reference = c("mean", "median"),
                      hierarchical_variance = c("vb", "plugin", "estimated"),
@@ -270,6 +296,7 @@ bayome <- function(input_data,
   transform <- match.arg(transform)
   link <- match.arg(link)
   shrinkage <- match.arg(shrinkage)
+  joint_link_given <- !missing(joint_link)
   joint_link <- match.arg(joint_link)
   selection <- match.arg(selection)
   hierarchical_reference <- match.arg(hierarchical_reference)
@@ -280,6 +307,22 @@ bayome <- function(input_data,
   }
   parts <- if (is.null(evaluate_only)) .bm_parts else
     match.arg(evaluate_only, .bm_parts)
+  if (!is.null(model_type)) {
+    model_type <- as.character(model_type)
+    if (length(model_type) != 1 || !model_type %in% .bm_model_types) {
+      stop("`model_type` must be one of \"0\", \"I\", \"II\", \"III\", \"IV\" (or NULL).",
+           call. = FALSE)
+    }
+    if (shrinkage != "joint" || !is.null(evaluate_only)) {
+      stop("`model_type` is only available with shrinkage = \"joint\" (and without ",
+           "evaluate_only).", call. = FALSE)
+    }
+    if (joint_link_given) {
+      warning("`joint_link` is ignored when `model_type` is given: only model type IV ",
+              "estimates lambda.", call. = FALSE)
+    }
+    joint_link <- if (model_type == "IV") "estimated" else "none"
+  }
   if (shrinkage == "joint" && !is.null(evaluate_only)) {
     message("shrinkage = \"joint\" models both parts together; with evaluate_only, ",
             "shrinkage = \"hierarchical\" is used instead.")
@@ -371,7 +414,9 @@ bayome <- function(input_data,
       skipped$prevalence <- if (n_nz == 0) "Feature absent in all samples" else
         "Feature present in all samples: prevalence model not fitted"
     }
-    if ("abundance" %in% parts && n_nz <= n_fixed + 1) {
+    # model type 0 needs nu_j = n_nz - p > 2 for its t correction
+    min_extra <- if (identical(model_type, "0") && residual_t) 3 else 1
+    if ("abundance" %in% parts && n_nz < n_fixed + min_extra) {
       skipped$abundance <- "Too few non-zero samples for the abundance model"
     }
     skipped
@@ -402,7 +447,7 @@ bayome <- function(input_data,
         .bm_fit_joint(features, ok_prev, ok_abun, model, design_full, prior,
                       compare, subtract_median, control,
                       n_draws = min(n_draws, 1000), exposure_cols = exposure_cols,
-                      estimate_link = joint_link == "estimated"),
+                      estimate_link = joint_link == "estimated", model_type = model_type),
         error = function(e) conditionMessage(e))
       if (is.character(jf)) {
         for (j in which(ok_prev | ok_abun)) {
@@ -546,7 +591,7 @@ bayome <- function(input_data,
         normalization = normalization, transform = transform,
         standardize = standardize, evaluate_only = evaluate_only,
         prior = prior, link = link, shrinkage = shrinkage, joint_link = joint_link,
-        exposure = exposure,
+        model_type = model_type, exposure = exposure,
         hierarchical_reference = hierarchical_reference,
         hierarchical_variance = hierarchical_variance, int_strategy = int_strategy,
         residual_t = residual_t,

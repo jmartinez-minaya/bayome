@@ -1,0 +1,99 @@
+# Small data set: 15 features, a 2-level exposure and an adjustment
+# covariate (age) with no effect on any feature, so that pooling the age
+# effects should shrink them towards their common mean.
+types_data <- function(seed = 3) {
+  set.seed(seed)
+  n <- 80
+  meta <- data.frame(group = factor(rep(c("a", "b"), each = n / 2)), age = stats::rnorm(n),
+                     row.names = paste0("s", seq_len(n)))
+  xb <- as.numeric(meta$group == "b")
+  counts <- sapply(1:15, function(j) {
+    p <- stats::rbinom(n, 1, stats::plogis(1 + (j <= 3) * xb))
+    p * round(exp(stats::rnorm(n, 4 + (j <= 5) * 1.5 * xb, 0.3 + 0.1 * j))) + p
+  })
+  colnames(counts) <- paste0("taxon", 1:15)
+  rownames(counts) <- rownames(meta)
+  list(counts = counts, meta = meta)
+}
+
+test_that("model_type is checked", {
+  d <- types_data()
+  expect_error(bayome(d$counts, d$meta, output = NULL, formula = ~ group + age,
+                      model_type = "V", verbosity = "quiet"), "model_type")
+  expect_error(bayome(d$counts, d$meta, output = NULL, formula = ~ group + age,
+                      model_type = "II", shrinkage = "none", verbosity = "quiet"),
+               "only available")
+})
+
+test_that("the five model types fit, with the expected hyperparameters", {
+  skip_if_not_installed("INLA")
+  d <- types_data()
+  fit_type <- function(ty) {
+    set.seed(1)
+    bayome(d$counts, d$meta, output = NULL, formula = ~ group + age, exposure = "group",
+           model_type = ty, save_models = TRUE, verbosity = "quiet")
+  }
+  fits <- lapply(stats::setNames(nm = c("0", "I", "II", "III", "IV")), fit_type)
+  theta <- lapply(fits, function(f) names(f$fits$joint$mode$theta))
+  # 0 and I: no hyperparameters; II: one tau per part for age; III: + tau of
+  # the exposure; IV: + lambda
+  expect_length(theta[["0"]], 0)
+  expect_length(theta[["I"]], 0)
+  expect_length(theta[["II"]], 2)
+  expect_true(all(grepl("gP_age|gA_age", theta[["II"]])))
+  expect_length(theta[["III"]], 3)
+  expect_true(any(grepl("eA_groupb", theta[["III"]])))
+  expect_length(theta[["IV"]], 4)
+  expect_true(any(grepl("dPc_groupb", theta[["IV"]])))
+  for (ty in names(fits)) {
+    r <- fits[[ty]]$results
+    ok <- is.na(r$error)
+    expect_true(all(is.finite(r$coef[ok]) & is.finite(r$stderr[ok]) & is.finite(r$lfsr[ok])))
+    expect_equal(attr(fits[[ty]]$fits$joint, "bm_vb")$model_type, ty)
+    expect_equal(fits[[ty]]$settings$model_type, ty)
+  }
+  expect_equal(unname(fits[["III"]]$lambda), 0)
+  expect_true(unname(fits[["IV"]]$lambda) != 0)
+
+  # type 0: each feature's own variance, t correction with n_j - p df
+  vb0 <- attr(fits[["0"]]$fits$joint, "bm_vb")
+  expect_equal(vb0$d0, 0)
+  ab <- fits[["0"]]$results
+  ab <- ab[ab$model == "abundance" & is.na(ab$error) & ab$name == "age", ]
+  expect_equal(unname(vb0$df[ab$feature]), ab$N_not_zero - 3)
+  # type I: moderated variances
+  expect_gt(attr(fits[["I"]]$fits$joint, "bm_vb")$d0, 0)
+
+  # type II pools the age effects (no true effect): less spread than type I
+  spread <- function(f) {
+    r <- f$results
+    stats::sd(r$coef[r$model == "abundance" & r$name == "age" & is.na(r$error)])
+  }
+  expect_lt(spread(fits[["II"]]), spread(fits[["I"]]))
+})
+
+test_that("model type 0 follows per-feature least squares", {
+  skip_if_not_installed("INLA")
+  d <- types_data()
+  set.seed(1)
+  f <- bayome(d$counts, d$meta, output = NULL, formula = ~ group + age, exposure = "group",
+              model_type = "0", verbosity = "quiet")
+  r <- f$results
+  r <- r[r$model == "abundance" & r$name == "groupb" & is.na(r$error), ]
+  rel <- d$counts / rowSums(d$counts)
+  ls <- vapply(r$feature, function(j) {
+    i <- rel[, j] > 0
+    unname(stats::coef(stats::lm(log(rel[i, j]) ~ group + age, d$meta[i, ]))["groupb"])
+  }, numeric(1))
+  expect_gt(stats::cor(r$coef, ls), 0.99)
+})
+
+test_that("joint_link is ignored with model_type", {
+  skip_if_not_installed("INLA")
+  d <- types_data()
+  expect_warning(
+    f <- bayome(d$counts, d$meta, output = NULL, formula = ~ group + age, exposure = "group",
+                model_type = "III", joint_link = "estimated", verbosity = "quiet"),
+    "ignored")
+  expect_equal(unname(f$lambda), 0)
+})

@@ -29,6 +29,7 @@ bayome(
   link = c("none", "shared"),
   shrinkage = c("joint", "none", "hierarchical"),
   joint_link = c("estimated", "none"),
+  model_type = NULL,
   exposure = NULL,
   hierarchical_reference = c("mean", "median"),
   hierarchical_variance = c("vb", "plugin", "estimated"),
@@ -126,6 +127,34 @@ on the other's data. Useful to measure what the link adds.
 
 Not used by the other \code{shrinkage} options, whose parts are always
 separate.}
+
+\item{model_type}{With \code{shrinkage = "joint"}, one of five nested models,
+each adding one way of sharing information across features to the
+previous one (\code{NULL}, the default, keeps the \code{"joint"} model described
+above). All of them fit both parts in one INLA model, with the median
+comparison and, unless \code{residual_t = FALSE}, the t correction:
+\itemize{
+\item \code{"0"}: nothing shared, as one model per feature (MaAsLin3's model,
+fitted the Bayesian way). Exposure and adjustment effects get one
+effect per feature and part with a fixed \code{N(0, 2.5^2)} prior, and each
+feature its own residual variance. The t correction then uses
+\code{n_j - p} degrees of freedom (\code{p}: columns of the design), so the
+abundance part needs at least \code{p + 3} non-zero samples.
+\item \code{"I"}: + residual variances moderated across features, as in limma
+(\code{d0}, \code{s0^2}; see \code{residual_t}).
+\item \code{"II"}: + adjustment effects pooled across features, in each part
+separately: \code{g_jl = m_l + h_jl}, \code{h_jl ~ N(0, 1/tau_l)}, with a common
+mean \code{m_l} and \code{tau_l} estimated (PC prior, as \code{random} in
+\code{\link[=bm_prior]{bm_prior()}}). Shrinks the adjustment effects of features with little
+data towards the common effect, not towards 0.
+\item \code{"III"}: + abundance effects of the exposure pooled across features,
+\code{e ~ N(0, 1/tau)} (as in \code{"joint"}).
+\item \code{"IV"}: + the prevalence-abundance link \code{lambda} (as in \code{"joint"}):
+the full model.
+}
+
+The prevalence effects of the exposure are never pooled. \code{joint_link}
+is ignored when \code{model_type} is given.}
 
 \item{exposure}{With \code{shrinkage = "joint"}, the variable(s) of interest:
 names of fixed-effect variables of the formula (for example
