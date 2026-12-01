@@ -128,11 +128,11 @@ on the other's data. Useful to measure what the link adds.
 Not used by the other \code{shrinkage} options, whose parts are always
 separate.}
 
-\item{model_type}{With \code{shrinkage = "joint"}, one of five nested models,
-each adding one way of sharing information across features to the
-previous one (\code{NULL}, the default, keeps the \code{"joint"} model described
-above). All of them fit both parts in one INLA model, with the median
-comparison and, unless \code{residual_t = FALSE}, the t correction:
+\item{model_type}{With \code{shrinkage = "joint"}, one of five nested models
+(\code{"0"} to \code{"IV"}), each adding one way of sharing information across
+features to the previous one, or the variant \code{"V"} (\code{NULL}, the default, keeps the \code{"joint"} model described above). All of
+them fit both parts in one INLA model, with the median comparison and,
+unless \code{residual_t = FALSE}, the t correction:
 \itemize{
 \item \code{"0"}: nothing shared, as one model per feature (MaAsLin3's model,
 fitted the Bayesian way). Exposure and adjustment effects get one
@@ -151,6 +151,8 @@ data towards the common effect, not towards 0.
 \code{e ~ N(0, 1/tau)} (as in \code{"joint"}).
 \item \code{"IV"}: + the prevalence-abundance link \code{lambda} (as in \code{"joint"}):
 the full model.
+\item \code{"V"}: type \code{"II"} + the link \code{lambda}, without pooling the abundance
+effects of the exposure.
 }
 
 The prevalence effects of the exposure are never pooled. \code{joint_link}

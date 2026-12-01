@@ -49,19 +49,33 @@
 #          common mean m_l (fixed effect) and tau_l estimated (PC prior)
 #   "III"  + exposure deviations in the abundance pooled: e_jk ~ N(0, 1 / tau_k)
 #   "IV"   + the prevalence-abundance link lambda_k
+# and a variant outside this nesting:
+#   "V"    type II + the link lambda_k (exposure deviations e_jk not pooled,
+#          as in types 0-II)
 # The prevalence effects of the exposure, u_jk^P, are never pooled.
 
-.bm_model_types <- c("0", "I", "II", "III", "IV")
+.bm_model_types <- c("0", "I", "II", "III", "IV", "V")
+
+# What each model type shares: moderated residual variances, pooled
+# adjustment effects, pooled exposure deviations and lambda.
+.bm_model_flags <- data.frame(
+  row.names = .bm_model_types,
+  moderate = c(FALSE, TRUE,  TRUE,  TRUE,  TRUE,  TRUE),
+  pool_adj = c(FALSE, FALSE, TRUE,  TRUE,  TRUE,  TRUE),
+  pool_exp = c(FALSE, FALSE, FALSE, TRUE,  TRUE,  FALSE),
+  link     = c(FALSE, FALSE, FALSE, FALSE, TRUE,  TRUE))
 
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design_full, prior,
                           compare, subtract_median, control, n_draws = 1000,
                           exposure_cols = NULL, estimate_link = TRUE,
                           model_type = NULL) {
-  level <- if (is.null(model_type)) NA else match(model_type, .bm_model_types) - 1
-  moderate <- is.na(level) || level >= 1
-  pool_adj <- !is.na(level) && level >= 2
-  pool_exp <- is.na(level) || level >= 3
-  if (!is.na(level)) estimate_link <- level >= 4
+  typed <- !is.null(model_type)
+  flags <- if (typed) .bm_model_flags[model_type, ] else
+    list(moderate = TRUE, pool_adj = FALSE, pool_exp = TRUE)
+  moderate <- flags$moderate
+  pool_adj <- flags$pool_adj
+  pool_exp <- flags$pool_exp
+  if (typed) estimate_link <- flags$link
   if (any(model$terms$type == "ordered")) {
     stop("ordered() is not supported yet with shrinkage = \"joint\".", call. = FALSE)
   }
@@ -230,10 +244,10 @@
   say(sprintf(paste("  %s%d INLA hyperparameters (exposure: %s; adjustment: %s; plus random",
                     "effects); residual variances by \"vb\"%s, stopping when they change",
                     "less than %g%%."),
-              if (is.na(level)) "" else sprintf("Model type %s: ", model_type),
+              if (typed) sprintf("Model type %s: ", model_type) else "",
               n_hyper,
-              if (pool_exp && estimate_link) "lambda and tau" else if (pool_exp) "tau" else
-                "not pooled",
+              paste0(if (pool_exp) "tau" else "not pooled",
+                     if (estimate_link) ", lambda" else ""),
               if (pool_adj) "pooled, one tau per column and part" else "not pooled",
               if (moderate) ", moderated" else ", one per feature",
               100 * control$vb_tol))
@@ -320,7 +334,7 @@
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
                              df = stats::setNames(df_abun, feats), seconds = seconds,
-                             model_type = if (is.na(level)) NULL else model_type)
+                             model_type = model_type)
 
   # Effects as linear combinations of the latent field (see gaussian.R):
   #   exposure    beta^P_j = mu^P + u^P_j
@@ -328,7 +342,7 @@
   #               INLA's copy of u^P_j (dPc), used only for the features in
   #               the prevalence part;
   #   adjustment  beta_j = g_j, one per part (m + h_j when pooled, model
-  #               types II-IV).
+  #               types II-V).
   # Means, sds, intervals and P(> 0) are exact under INLA's Gaussian
   # approximation; joint draws are only made for the median comparison.
   # Abundance effects get the t correction for the uncertainty of sigma_j^2,

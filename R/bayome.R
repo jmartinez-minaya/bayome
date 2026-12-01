@@ -80,11 +80,11 @@
 #'
 #'   Not used by the other `shrinkage` options, whose parts are always
 #'   separate.
-#' @param model_type With `shrinkage = "joint"`, one of five nested models,
-#'   each adding one way of sharing information across features to the
-#'   previous one (`NULL`, the default, keeps the `"joint"` model described
-#'   above). All of them fit both parts in one INLA model, with the median
-#'   comparison and, unless `residual_t = FALSE`, the t correction:
+#' @param model_type With `shrinkage = "joint"`, one of five nested models
+#'   (`"0"` to `"IV"`), each adding one way of sharing information across
+#'   features to the previous one, or the variant `"V"` (`NULL`, the default, keeps the `"joint"` model described above). All of
+#'   them fit both parts in one INLA model, with the median comparison and,
+#'   unless `residual_t = FALSE`, the t correction:
 #'   * `"0"`: nothing shared, as one model per feature (MaAsLin3's model,
 #'     fitted the Bayesian way). Exposure and adjustment effects get one
 #'     effect per feature and part with a fixed `N(0, 2.5^2)` prior, and each
@@ -102,6 +102,8 @@
 #'     `e ~ N(0, 1/tau)` (as in `"joint"`).
 #'   * `"IV"`: + the prevalence-abundance link `lambda` (as in `"joint"`):
 #'     the full model.
+#'   * `"V"`: type `"II"` + the link `lambda`, without pooling the abundance
+#'     effects of the exposure.
 #'
 #'   The prevalence effects of the exposure are never pooled. `joint_link`
 #'   is ignored when `model_type` is given.
@@ -310,18 +312,18 @@ bayome <- function(input_data,
   if (!is.null(model_type)) {
     model_type <- as.character(model_type)
     if (length(model_type) != 1 || !model_type %in% .bm_model_types) {
-      stop("`model_type` must be one of \"0\", \"I\", \"II\", \"III\", \"IV\" (or NULL).",
-           call. = FALSE)
+      stop("`model_type` must be one of \"0\", \"I\", \"II\", \"III\", \"IV\", \"V\" ",
+           "(or NULL).", call. = FALSE)
     }
     if (shrinkage != "joint" || !is.null(evaluate_only)) {
       stop("`model_type` is only available with shrinkage = \"joint\" (and without ",
            "evaluate_only).", call. = FALSE)
     }
     if (joint_link_given) {
-      warning("`joint_link` is ignored when `model_type` is given: only model type IV ",
-              "estimates lambda.", call. = FALSE)
+      warning("`joint_link` is ignored when `model_type` is given: only model types IV ",
+              "and V estimate lambda.", call. = FALSE)
     }
-    joint_link <- if (model_type == "IV") "estimated" else "none"
+    joint_link <- if (.bm_model_flags[model_type, "link"]) "estimated" else "none"
   }
   if (shrinkage == "joint" && !is.null(evaluate_only)) {
     message("shrinkage = \"joint\" models both parts together; with evaluate_only, ",

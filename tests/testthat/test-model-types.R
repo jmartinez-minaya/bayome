@@ -19,13 +19,13 @@ types_data <- function(seed = 3) {
 test_that("model_type is checked", {
   d <- types_data()
   expect_error(bayome(d$counts, d$meta, output = NULL, formula = ~ group + age,
-                      model_type = "V", verbosity = "quiet"), "model_type")
+                      model_type = "VI", verbosity = "quiet"), "model_type")
   expect_error(bayome(d$counts, d$meta, output = NULL, formula = ~ group + age,
                       model_type = "II", shrinkage = "none", verbosity = "quiet"),
                "only available")
 })
 
-test_that("the five model types fit, with the expected hyperparameters", {
+test_that("the six model types fit, with the expected hyperparameters", {
   skip_if_not_installed("INLA")
   d <- types_data()
   fit_type <- function(ty) {
@@ -33,10 +33,10 @@ test_that("the five model types fit, with the expected hyperparameters", {
     bayome(d$counts, d$meta, output = NULL, formula = ~ group + age, exposure = "group",
            model_type = ty, save_models = TRUE, verbosity = "quiet")
   }
-  fits <- lapply(stats::setNames(nm = c("0", "I", "II", "III", "IV")), fit_type)
+  fits <- lapply(stats::setNames(nm = c("0", "I", "II", "III", "IV", "V")), fit_type)
   theta <- lapply(fits, function(f) names(f$fits$joint$mode$theta))
   # 0 and I: no hyperparameters; II: one tau per part for age; III: + tau of
-  # the exposure; IV: + lambda
+  # the exposure; IV: + lambda; V: II + lambda
   expect_length(theta[["0"]], 0)
   expect_length(theta[["I"]], 0)
   expect_length(theta[["II"]], 2)
@@ -45,6 +45,9 @@ test_that("the five model types fit, with the expected hyperparameters", {
   expect_true(any(grepl("eA_groupb", theta[["III"]])))
   expect_length(theta[["IV"]], 4)
   expect_true(any(grepl("dPc_groupb", theta[["IV"]])))
+  expect_length(theta[["V"]], 3)
+  expect_true(any(grepl("dPc_groupb", theta[["V"]])))
+  expect_false(any(grepl("eA_groupb", theta[["V"]])))
   for (ty in names(fits)) {
     r <- fits[[ty]]$results
     ok <- is.na(r$error)
@@ -54,6 +57,7 @@ test_that("the five model types fit, with the expected hyperparameters", {
   }
   expect_equal(unname(fits[["III"]]$lambda), 0)
   expect_true(unname(fits[["IV"]]$lambda) != 0)
+  expect_true(unname(fits[["V"]]$lambda) != 0)
 
   # type 0: each feature's own variance, t correction with n_j - p df
   vb0 <- attr(fits[["0"]]$fits$joint, "bm_vb")
