@@ -74,6 +74,7 @@ function name. Bayesian settings are optional extras.</p>
 <span>  hierarchical_reference <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"median"</span><span class="op">)</span>,</span>
 <span>  hierarchical_variance <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"vb"</span>, <span class="st">"plugin"</span>, <span class="st">"estimated"</span><span class="op">)</span>,</span>
 <span>  int_strategy <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"ccd"</span>, <span class="st">"grid"</span>, <span class="st">"eb"</span><span class="op">)</span>,</span>
+<span>  residual_t <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  median_comparison_abundance <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  median_comparison_prevalence <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  median_comparison_abundance_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
@@ -247,6 +248,23 @@ but makes the final fit several times slower. With <code>"eb"</code>, once the
 <code>"vb"</code> residual variances have converged the last <code>"vb"</code> fit is used as
 the final fit, with no extra INLA run. Otherwise it applies to
 the hierarchical fits and to <code>hierarchical_variance = "estimated"</code>.</p></dd>
+
+
+<dt id="arg-residual-t">residual_t<a class="anchor" aria-label="anchor" href="#arg-residual-t"></a></dt>
+<dd><p>With <code>shrinkage = "joint"</code>, account for the uncertainty
+of the <code>"vb"</code> residual variances in the abundance effects (default
+<code>TRUE</code>). INLA fits the abundance part with each residual variance fixed
+at its <code>"vb"</code> estimate, which treats it as known and makes the
+intervals of features with few non-zero samples too narrow. Averaging
+over the variational posterior of the variance, <code>sigma_j^2 ~ scaled-Inv-chi2(d0 + n_j, .)</code>, turns the effect into a Student t with
+<code>d0 + n_j</code> degrees of freedom (<code>n_j</code>: non-zero samples of feature <code>j</code>),
+as limma's moderated t. Only the part of the effect that depends on
+<code>sigma_j^2</code> is inflated (not the prevalence-linked part <code>lambda * u_P</code>;
+Welch-Satterthwaite approximation for the sum). It changes <code>stderr</code>,
+the credible interval, <code>prob_positive</code>, <code>lfsr</code> and the median
+comparison, not <code>coef</code>; with many non-zero samples the correction is
+negligible. No correction when all variances are estimated equal
+(<code>d0 = Inf</code>). <code>FALSE</code> gives the Gaussian summaries.</p></dd>
 
 
 <dt id="arg-median-comparison-abundance-median-comparison-prevalence">median_comparison_abundance, median_comparison_prevalence<a class="anchor" aria-label="anchor" href="#arg-median-comparison-abundance-median-comparison-prevalence"></a></dt>

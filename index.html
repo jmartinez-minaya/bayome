@@ -123,7 +123,7 @@
 </ul>
 <p><strong>λ<sub>k</sub></strong> is one number per exposure coefficient, estimated from all features: how much abundance tends to follow prevalence in these data. A feature with few non-zero samples has its abundance effect shrunk towards what its prevalence effect suggests, instead of towards zero. When prevalence and abundance are unrelated, λ<sub>k</sub> ≈ 0 and the model reduces to an independent hierarchical abundance model.</p>
 <p>Each <strong>adjustment covariate</strong> <em>l</em> (for example age or antibiotic use) gets one effect per feature and part, γ<sub>jl</sub> ~ N(0, 2.5²) with a fixed prior: no pooling, no link and no extra hyperparameters. So the model has two hyperparameters per exposure coefficient (λ<sub>k</sub> and τ<sub>k</sub>) plus the variances of the random effects, however many adjustment covariates there are. To give every covariate the full structure, list them all in <code>exposure</code>.</p>
-<p>Random effects of the formula (for example <code>(1 | subject)</code>) get one copy per part, replicated per feature with a shared variance. Residual variances are one per feature, estimated with <code>"vb"</code> (variational updates with a common prior). The abundance effects are compared with their median over features (compositional correction). The estimated λ values are printed during the fit and stored in <code>fit$lambda</code>.</p>
+<p>Random effects of the formula (for example <code>(1 | subject)</code>) get one copy per part, replicated per feature with a shared variance. Residual variances are one per feature, estimated with <code>"vb"</code> (variational updates with a common prior). The uncertainty of each residual variance is carried into the abundance effects as a Student t with <code>d0 + n_j</code> degrees of freedom, as in limma’s moderated t (<code>residual_t = TRUE</code>, the default): it widens the intervals of features with few non-zero samples and is negligible for the others. The abundance effects are compared with their median over features (compositional correction). The estimated λ values are printed during the fit and stored in <code>fit$lambda</code>.</p>
 <p>The alternatives are <code>shrinkage = "hierarchical"</code> (each part separately, with a common prior for each) and <code>shrinkage = "none"</code> (each feature on its own).</p>
 <p>Priors are set with <code><a href="reference/bm_prior.html">bm_prior()</a></code>:</p>
 <table class="table">
@@ -426,7 +426,7 @@
 <li>
 <code>link</code>: <code>"none"</code> (default) or <code>"shared"</code> (abundance random intercepts are a scaled copy of the prevalence ones; only with <code>shrinkage = "none"</code>).</li>
 <li>
-<code>n_draws</code>: posterior draws for the median comparison (default 4000; at most 1000 joint samples for <code>"joint"</code> and <code>"hierarchical"</code>).</li>
+<code>n_draws</code>: posterior draws for the median comparison (default 4000; at most 1000 joint draws for <code>"joint"</code> and <code>"hierarchical"</code>). With these two models only the median comparison uses draws; the other summaries are computed exactly from INLA’s Gaussian approximation.</li>
 </ul>
 <p>Median comparison: <code>median_comparison_abundance</code>, <code>median_comparison_prevalence</code>, <code>median_comparison_abundance_threshold</code>, <code>median_comparison_prevalence_threshold</code> and <code>subtract_median</code>.</p>
 <p>Unsupported arguments, such as plotting or <code>augment</code>, are accepted but ignored, with a warning.</p>

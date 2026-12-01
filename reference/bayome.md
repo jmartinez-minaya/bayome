@@ -36,6 +36,7 @@ bayome(
   hierarchical_reference = c("mean", "median"),
   hierarchical_variance = c("vb", "plugin", "estimated"),
   int_strategy = c("auto", "ccd", "grid", "eb"),
+  residual_t = TRUE,
   median_comparison_abundance = TRUE,
   median_comparison_prevalence = FALSE,
   median_comparison_abundance_threshold = 0,
@@ -227,6 +228,24 @@ bayome(
   the `"vb"` residual variances have converged the last `"vb"` fit is
   used as the final fit, with no extra INLA run. Otherwise it applies to
   the hierarchical fits and to `hierarchical_variance = "estimated"`.
+
+- residual_t:
+
+  With `shrinkage = "joint"`, account for the uncertainty of the `"vb"`
+  residual variances in the abundance effects (default `TRUE`). INLA
+  fits the abundance part with each residual variance fixed at its
+  `"vb"` estimate, which treats it as known and makes the intervals of
+  features with few non-zero samples too narrow. Averaging over the
+  variational posterior of the variance,
+  `sigma_j^2 ~ scaled-Inv-chi2(d0 + n_j, .)`, turns the effect into a
+  Student t with `d0 + n_j` degrees of freedom (`n_j`: non-zero samples
+  of feature `j`), as limma's moderated t. Only the part of the effect
+  that depends on `sigma_j^2` is inflated (not the prevalence-linked
+  part `lambda * u_P`; Welch-Satterthwaite approximation for the sum).
+  It changes `stderr`, the credible interval, `prob_positive`, `lfsr`
+  and the median comparison, not `coef`; with many non-zero samples the
+  correction is negligible. No correction when all variances are
+  estimated equal (`d0 = Inf`). `FALSE` gives the Gaussian summaries.
 
 - median_comparison_abundance, median_comparison_prevalence:
 
