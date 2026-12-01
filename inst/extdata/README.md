@@ -22,4 +22,4 @@ Multi'omics Database (HMP2 / IBDMDB):
   sequencing depth (`reads`).
 
 `HMP2_bayome_results.tsv` and `HMP2_bayome_lambda.tsv` are the results of
-`data-raw/hmp2_example.R` (bayome fitted to these data), read by the vignette.
+`data-raw/hmp2_example.R` (bayome fitted to these data), read by the HMP2 article (`vignettes/articles/hmp2.Rmd`).

@@ -77,8 +77,10 @@ bm_plot_link(fit, "diagnosisCD")                  # prevalence vs abundance effe
 bm_plot_association(fit, "Faecalibacterium_prausnitzii", "diagnosis")  # the data
 ```
 
-The vignette ("Getting started with bayome") runs the whole workflow on the
-HMP2 inflammatory bowel disease data included in the package.
+The vignette ("Getting started with bayome") runs the whole workflow on a
+small simulated study, where the true associations are known. The website
+also has an example with the HMP2 inflammatory bowel disease data included
+in the package.
 
 ## The model
 

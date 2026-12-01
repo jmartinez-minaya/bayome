@@ -11,7 +11,8 @@ navbar:
     examples:
       text: Examples
       menu:
-        - text: Coming soon
+        - text: "HMP2: inflammatory bowel disease"
+          href: articles/hmp2.html
 
 reference:
   - title: Fitting models
