@@ -216,7 +216,8 @@ MaAsLin3's model fitted the Bayesian way:
 
 ```{r fit0}
 fit0 <- bayome(counts, meta, output = NULL, formula = ~ group + age,
-               exposure = "group", model_type = "0", verbosity = "quiet")
+               exposure = "group", model_type = "0", save_models = TRUE,
+               verbosity = "quiet")
 ```
 
 Comparing the two fits shows what sharing information changes:
@@ -239,6 +240,25 @@ abundance do change together in these data.
 ```{r plot-link}
 bm_plot_link(fit0, "groupcase")
 ```
+
+**Predictive criteria.** `bm_compare()` puts the fits side by side with DIC,
+WAIC and LCPO (minus the mean leave-one-out log predictive density), for
+each part; smaller is better for all three. They are computed from the saved fits
+(`save_models = TRUE`), at no extra fitting cost. Type 0 needs more non-zero
+samples for the abundance part, so each part is compared on the taxa that
+both fits have:
+
+```{r criteria}
+cmp <- bm_compare("0" = fit0, IV = fit)
+cmp[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
+```
+
+`dDIC`, `dWAIC` and `dLCPO` are the differences from the best model of each
+part. Here type IV predicts both parts better, which agrees with the
+simulation: prevalence and abundance do change together. These criteria
+measure prediction, not how well a model finds associations, and the
+residual variances are fixed at their estimates; read them together with the
+checks above.
 
 ## 6. Checking against the truth
 

@@ -19,6 +19,9 @@ reference:
     contents:
       - bayome
       - bm_prior
+  - title: Comparing models
+    contents:
+      - bm_criteria
   - title: Plots
     contents:
       - bm_plot

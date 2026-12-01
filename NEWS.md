@@ -19,6 +19,16 @@
 * Associations are selected by Benjamini-Hochberg on `2 * lfsr`, separately
   for each coefficient and model part.
 
+## Model comparison
+
+* `bm_criteria()` computes DIC, WAIC and LCPO (leave-one-out, from the CPO)
+  for each model part, and INLA's log marginal likelihood, from a fit saved
+  with `save_models = TRUE`. They are computed after the fit from the
+  posterior of the linear predictor, so they add no fitting time, and match
+  INLA's own values.
+* `bm_compare()` puts several fits (for example the model types) side by
+  side, on the features that all of them have in each part.
+
 ## Interface
 
 * Arguments, formulas and output columns follow MaAsLin3.

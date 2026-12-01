@@ -262,6 +262,24 @@ associated with this coefficient". MaAsLin3 corrects all coefficients
 together; then a covariate with many associations (such as sequencing depth)
 lets null features of the exposure through.
 
+### Comparing models
+
+`bm_criteria()` gives DIC, WAIC and LCPO (minus the mean leave-one-out log
+predictive density; smaller is better for all three) for each part, plus
+INLA's log marginal likelihood, for a fit saved with `save_models = TRUE`;
+`bm_compare()` puts several fits side by side. They are computed after the
+fit and match INLA's own values.
+
+```r
+fit0 <- bayome(counts, meta, formula = ~ diagnosis + age, model_type = "0",
+               save_models = TRUE)
+fit4 <- bayome(counts, meta, formula = ~ diagnosis + age, save_models = TRUE)
+bm_compare("0" = fit0, IV = fit4)
+```
+
+They measure how well each model predicts the data, not how well it finds
+associations, and treat the residual variances as known.
+
 ## Main arguments
 
 Data and model: `input_data`, `input_metadata`, `output`, `formula`,

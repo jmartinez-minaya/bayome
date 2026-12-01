@@ -189,17 +189,17 @@
   stack$.bm_ntrials <- rep(1, N)
   n_j <- tabulate(abun$j, nbins = J)
   ctrl_family <- list(list(), list(hyper = list(prec = list(initial = 0, fixed = TRUE))))
-  # One INLA fit. `predictor`: compute the linear predictor (needed only by
-  # the "vb" updates); `theta`: hyperparameter mode of the previous fit, used
-  # as a warm start.
+  # One INLA fit, with the summaries of the linear predictor (used by the
+  # "vb" updates and by bm_criteria()). `theta`: hyperparameter mode of the
+  # previous fit, used as a warm start.
   run <- function(prec_j, config = FALSE, strategy = control$int_strategy,
-                  predictor = TRUE, theta = NULL) {
+                  theta = NULL) {
     stack$.bm_scale <- c(rep(1, NP), prec_j[abun$j])
     INLA::inla(formula, data = stack, family = c("binomial", "gaussian"),
                Ntrials = .bm_ntrials, scale = .bm_scale,
                control.family = ctrl_family,
                control.fixed = list(mean = 0, prec = prec),
-               control.predictor = list(compute = predictor),
+               control.predictor = list(compute = TRUE),
                control.compute = list(config = config, return.marginals = FALSE,
                                       return.marginals.predictor = FALSE),
                control.inla = list(int.strategy = strategy),
@@ -295,8 +295,8 @@
   } else {
     say(sprintf("  Final fit (int_strategy = \"%s\")...", final_strategy))
     t0 <- Sys.time()
-    fit <- run(prec_j, config = TRUE, strategy = final_strategy, predictor = FALSE,
-               theta = theta)
+    # (the linear predictor is kept for bm_criteria())
+    fit <- run(prec_j, config = TRUE, strategy = final_strategy, theta = theta)
     seconds <- c(seconds, final = as.numeric(difftime(Sys.time(), t0, units = "secs")))
     say(sprintf("  Final fit done (%.0f s). Computing the posterior summaries...",
                 seconds[["final"]]))
@@ -319,6 +319,13 @@
     rep(Inf, J)
   }
   attr(fit, "bm_residual_variance") <- stats::setNames(1 / prec_j, feats)
+  # The observations, in the order of the linear predictor, for bm_criteria():
+  # the response (presence or log2 abundance) and, for abundance, the
+  # precision the fit used.
+  attr(fit, "bm_obs") <- data.frame(
+    part = rep(.bm_parts, c(NP, NA_)), feature = feats[rows$j],
+    y = c(prev$y, abun$y), prec = c(rep(NA_real_, NP), prec_j[abun$j]),
+    stringsAsFactors = FALSE)
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
                              df = stats::setNames(df_abun, feats), seconds = seconds,
