@@ -45,9 +45,9 @@
 # The residual variances are fixed in each INLA fit and updated between fits
 # ("vb"); with residual_t, the abundance effects get a t correction for their
 # uncertainty (gaussian.R). Under median comparison, effects are compared
-# with their median over features, computed on joint draws from INLA's
-# Gaussian approximation of the latent field; all other summaries are
-# computed exactly from that approximation, without sampling.
+# with the mean of the central features, a robust, median-like reference
+# (gaussian.R). All summaries are computed exactly from INLA's Gaussian
+# approximation of the latent field, without sampling.
 
 .bm_model_types <- c("0", "I", "II", "III", "IV", "V")
 
@@ -66,7 +66,7 @@
 # Returns the results rows, the INLA fit and lambda (NULL without the link).
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design, prior,
                           model_type, exposure_cols, compare, threshold,
-                          subtract_median, n_draws, control) {
+                          subtract_median, control) {
   flags <- .bm_model_flags[model_type, ]
   moderate <- flags$moderate
   pool_adj <- flags$pool_adj
@@ -332,7 +332,7 @@
   #   adjustment  beta_j = g_j, one per part (m + h_j when pooled, model
   #               types II-V).
   # Means, sds, intervals and P(> 0) are exact under INLA's Gaussian
-  # approximation; joint draws are only made for the median comparison.
+  # approximation, also under median comparison (gaussian.R).
   # Abundance effects get the t correction for the uncertainty of sigma_j^2,
   # applied only to the part that depends on it: mu^A + e_j (exposure) or g_j
   # (adjustment), not the prevalence copy lambda u^P_j.
@@ -385,7 +385,7 @@
         # without the prevalence copy (the last term, when present)
         if (is_exp[k] && estimate_link) W_scaled <- .bm_lincombs(g, length(jj), terms[1:2])
       }
-      st <- .bm_coef_results(g, W, compare[[part]], subtract_median, n_draws,
+      st <- .bm_coef_results(g, W, compare[[part]], subtract_median,
                              threshold = threshold[[part]], df = df, W_scaled = W_scaled)
       out[[length(out) + 1]] <- data.frame(
         feature = feats[take], metadata = info$metadata[k], value = info$value[k],

@@ -51,7 +51,7 @@ test_that("the default model fits both parts and recovers a prevalence effect", 
   set.seed(3)
   fit <- bayome(s$counts, s$meta, output = out,
                 formula = ~ diagnosis + (1 | subject),
-                reference = "diagnosis,nonIBD", n_draws = 300, save_models = TRUE,
+                reference = "diagnosis,nonIBD", save_models = TRUE,
                 verbosity = "quiet")
   expect_s3_class(fit, "bayome")
   expect_identical(fit$settings$model_type, "IV")
@@ -80,7 +80,7 @@ test_that("parts that cannot be fitted get a reason", {
   s$counts[, 2] <- 10 + seq_len(nrow(s$counts))  # present everywhere
   s$counts[-(1:2), 3] <- 0                        # two non-zero samples
   set.seed(1)
-  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis,
                 verbosity = "quiet")
   r <- fit$results
   expect_match(r$error[r$feature == "taxon2" & r$model == "prevalence"],
@@ -100,7 +100,7 @@ test_that("parts that cannot be fitted get a reason", {
 test_that("unsupported arguments warn", {
   skip_if_not_installed("INLA")
   s <- sim_hurdle(J = 3)
-  expect_warning(bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 100,
+  expect_warning(bayome(s$counts, s$meta, formula = ~ diagnosis,
                         augment = TRUE, verbosity = "quiet"),
                  "augment")
 })
@@ -109,7 +109,7 @@ test_that("the median used as null hypothesis is reported", {
   skip_if_not_installed("INLA")
   s <- sim_hurdle(J = 4)
   set.seed(1)
-  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 500,
+  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis,
                 verbosity = "quiet")
   r <- fit$results
   ab <- r[r$model == "abundance" & is.na(r$error), ]
@@ -122,7 +122,7 @@ test_that("the median used as null hypothesis is reported", {
 
   # a threshold larger than any effect leaves nothing beyond the median
   set.seed(1)
-  thr <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 500,
+  thr <- bayome(s$counts, s$meta, formula = ~ diagnosis,
                 median_comparison_abundance_threshold = 50, verbosity = "quiet")
   ta <- thr$results[thr$results$model == "abundance" & is.na(thr$results$error), ]
   expect_true(all(ta$lfsr > 0.99))
@@ -155,7 +155,7 @@ test_that("a fixed residual prior is used by the vb updates", {
   s <- sim_hurdle(J = 6)
   # A very strong prior pulls every residual variance to s0_2.
   set.seed(3)
-  fj <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+  fj <- bayome(s$counts, s$meta, formula = ~ diagnosis,
                prior = bm_prior(residual = c(1e6, 0.3)), save_models = TRUE,
                verbosity = "quiet")
   vj <- attr(fj$fits$joint, "bm_residual_variance")
@@ -169,7 +169,7 @@ test_that("the exposure gets its own structure, adjustment covariates are pooled
   set.seed(3)
   expect_message(
     fit <- bayome(s$counts, s$meta, formula = ~ diagnosis + age + (1 | subject),
-                  n_draws = 300, save_models = TRUE, verbosity = "INFO"),
+                  save_models = TRUE, verbosity = "INFO"),
     "exposure = \"diagnosis\"")
   expect_named(fit$lambda, "diagnosisCD")
   expect_identical(fit$settings$exposure, "diagnosis")
@@ -185,7 +185,7 @@ test_that("the exposure gets its own structure, adjustment covariates are pooled
 
   # Every covariate as exposure: one lambda each.
   fit2 <- bayome(s$counts, s$meta, formula = ~ diagnosis + age,
-                 exposure = c("diagnosis", "age"), n_draws = 300,
+                 exposure = c("diagnosis", "age"),
                  verbosity = "quiet")
   expect_named(fit2$lambda, c("diagnosisCD", "age"))
 })
