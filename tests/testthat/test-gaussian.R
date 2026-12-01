@@ -88,6 +88,14 @@ test_that("median comparison uses joint draws only when asked", {
   cmp <- .bm_coef_results(g, W, compare = TRUE, subtract_median = TRUE, 4000)
   expect_true(all(cmp$null_hypothesis == cmp$null_hypothesis[1]))
   expect_equal(median(cmp$coef), 0, tolerance = 0.1)
+  # a threshold beyond every delta: no sign is certain
+  set.seed(1)
+  thr <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE, 4000,
+                          threshold = 100)
+  expect_equal(thr$lfsr, rep(1, 4))
+  # fewer than three features: compared with zero
+  few <- .bm_coef_results(g, W[, 1:2], compare = TRUE, subtract_median = FALSE, 100)
+  expect_equal(few[, 1:6], .bm_lincomb_summary(g, W[, 1:2]))
 })
 
 test_that("t correction: df = Inf changes nothing", {
@@ -204,9 +212,12 @@ test_that("joint model summaries match INLA's marginals", {
   })
   colnames(counts) <- paste0("taxon", 1:6)
   rownames(counts) <- rownames(meta)
+  # model type I: the prevalence effect of age is one latent element per
+  # feature (gP_age), so its summaries are INLA's own
   for (strategy in c("auto", "ccd")) {
     fit <- bayome(counts, meta, output = NULL, formula = ~ diagnosis + age,
-                  save_models = TRUE, int_strategy = strategy, verbosity = "quiet")
+                  model_type = "I", save_models = TRUE, int_strategy = strategy,
+                  verbosity = "quiet")
     jf <- fit$fits$joint
     feats <- names(attr(jf, "bm_residual_variance"))
     r <- fit$results[fit$results$name == "age" & fit$results$model == "prevalence", ]
@@ -214,7 +225,7 @@ test_that("joint model summaries match INLA's marginals", {
     expect_equal(r$coef, sr$mean, tolerance = 1e-3)
     expect_equal(r$stderr, sr$sd, tolerance = 0.05)
     expect_true(all(is.finite(fit$results$lfsr)))
-    expect_true(is.finite(fit$lambda[["diagnosisb"]]))
+    expect_null(fit$lambda)
   }
 })
 

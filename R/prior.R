@@ -4,29 +4,34 @@
 #' `ordered()` random walks get penalised-complexity (PC) priors, set so that
 #' `P(sd > u) = alpha`. Fixed effects get Gaussian priors with mean 0.
 #'
-#' @param random PC prior for random-effect standard deviations, as
-#'   `c(u, alpha)`.
+#' @param random PC prior for the standard deviations of the formula's
+#'   random effects and of the effects pooled across features (exposure
+#'   deviations in model types `"III"` and `"IV"`, adjustment effects in
+#'   types `"II"` to `"V"`), as `c(u, alpha)`.
 #' @param ordered PC prior for the standard deviation of the `rw1` effect
-#'   used for `ordered()` variables, as `c(u, alpha)`.
+#'   that [bm_inla_formula()] uses for `ordered()` variables, as
+#'   `c(u, alpha)`.
 #' @param strata_log_prec Fixed log-precision for `strata()` effects. A very
 #'   small precision (large variance) makes each stratum act as its own free
 #'   intercept, which mimics conditioning on the strata.
-#' @param fixed_sd_prevalence Prior standard deviation of the fixed effects
-#'   (log-odds scale) in the prevalence model. The default, 2.5, is weakly
-#'   informative for standardised covariates and keeps estimates finite under
-#'   complete separation (for example a feature present in every case).
-#' @param fixed_sd_abundance Prior standard deviation of the fixed effects
-#'   (log2 abundance scale) in the abundance model.
-#' @param adjustment_sd Prior standard deviation of the effect of each
-#'   adjustment covariate on each feature (the covariates that are not the
-#'   `exposure` of [bayome()] with `shrinkage = "joint"`), in both parts:
-#'   log-odds for prevalence, log2 for abundance. These effects are not
-#'   shared across features, so the prior is fixed; the default, 2.5, is
-#'   weakly informative for standardised covariates.
+#' @param fixed_sd_prevalence Prior standard deviation, on the log-odds
+#'   scale, of the common effects in the prevalence part and of each
+#'   feature's prevalence deviation from them (`u^P`, never pooled). The
+#'   default, 2.5, is weakly informative for standardised covariates and
+#'   keeps estimates finite under complete separation (for example a feature
+#'   present in every case).
+#' @param fixed_sd_abundance Prior standard deviation of the common effects
+#'   (log2 abundance scale) in the abundance part.
+#' @param adjustment_sd Prior standard deviation, in both parts (log-odds
+#'   for prevalence, log2 for abundance), of the per-feature effects that
+#'   are not pooled: adjustment effects in model types `"0"` and `"I"`, and
+#'   abundance deviations of the exposure in types `"0"`, `"I"`, `"II"` and
+#'   `"V"`. The default, 2.5, is weakly informative for standardised
+#'   covariates.
 #' @param residual Prior of the residual variances of the abundance part,
 #'   one per feature, `sigma2_j ~ scaled-Inv-chi2(d0, s0^2)`, used by the
-#'   `"vb"` updates (`shrinkage = "joint"`, and `"hierarchical"` with
-#'   `hierarchical_variance = "vb"`):
+#'   `"vb"` updates of model types `"I"` to `"V"` (type `"0"` gives each
+#'   feature its own variance):
 #'   * `NULL` (default): `d0` and `s0^2` are estimated from all features by
 #'     the method of moments, as in limma (empirical Bayes). The variances
 #'     are shrunk towards a common value as much as the features resemble
@@ -39,10 +44,9 @@
 #'     variance towards `s0_2`.
 #'
 #' @return An object of class `bm_prior`: a list with `hyper` (the `hyper`
-#'   lists passed to INLA's `f()`), `fixed` (prior precisions of the
-#'   fixed effects for the `prevalence` and `abundance` parts, and of the
-#'   per-feature `adjustment` effects) and `residual` (`NULL` or
-#'   `c(d0 = , s0_2 = )`).
+#'   lists passed to INLA's `f()`), `fixed` (prior precisions for the
+#'   `prevalence` and `abundance` parts and for the unpooled per-feature
+#'   effects, `adjustment`) and `residual` (`NULL` or `c(d0 = , s0_2 = )`).
 #' @examples
 #' bm_prior(random = c(0.5, 0.01))
 #' bm_prior(residual = c(3, 1))

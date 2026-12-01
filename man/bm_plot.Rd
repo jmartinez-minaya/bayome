@@ -30,7 +30,7 @@ columns.}
 
 \item{coef_names}{Coefficients (values of the \code{name} column, such as
 \code{"diagnosisCD"}) for the coefficient plot. Default: the coefficients
-of the \code{exposure} for a joint fit; otherwise the two with the smallest
+of the \code{exposure} for a fit; for a results table, the two with the smallest
 mean log q-value among the top features.}
 
 \item{heatmap_names}{Coefficients for the heatmap. Default: all the other

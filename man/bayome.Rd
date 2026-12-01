@@ -24,14 +24,9 @@ bayome(
   normalization = c("TSS", "CLR", "NONE"),
   transform = c("LOG", "PLOG", "NONE"),
   standardize = TRUE,
-  evaluate_only = NULL,
   prior = bm_prior(),
-  link = c("none", "shared"),
-  shrinkage = c("joint", "none", "hierarchical"),
-  joint_link = c("estimated", "none"),
+  model_type = "IV",
   exposure = NULL,
-  hierarchical_reference = c("mean", "median"),
-  hierarchical_variance = c("vb", "plugin", "estimated"),
   int_strategy = c("auto", "ccd", "grid", "eb"),
   residual_t = TRUE,
   median_comparison_abundance = TRUE,
@@ -39,9 +34,7 @@ bayome(
   median_comparison_abundance_threshold = 0,
   median_comparison_prevalence_threshold = 0,
   subtract_median = FALSE,
-  n_draws = 4000,
-  selection = c("bh_lfsr", "rope", "lfsr"),
-  rope_delta = 0.5,
+  n_draws = 1000,
   save_models = FALSE,
   cores = 1,
   verbosity = "FINEST",
@@ -58,7 +51,7 @@ rows or columns; they are matched to \code{input_metadata} by name.}
 \code{significant_results.tsv}, or \code{NULL} to write nothing.}
 
 \item{formula}{One-sided formula or string in MaAsLin3 notation, e.g.
-\code{~ diagnosis + age + ordered(stage) + (1 | subject)}.}
+\code{~ diagnosis + age + (1 | subject)}.}
 
 \item{fixed_effects, random_effects, group_effects, ordered_effects, strata_effects}{Alternative to \code{formula}, as in \code{maaslin3()}. Ignored if \code{formula} is
 given.}
@@ -75,131 +68,82 @@ given.}
 
 \item{standardize}{Z-score continuous metadata used as fixed effects.}
 
-\item{evaluate_only}{\code{NULL} (both parts), \code{"abundance"} or
-\code{"prevalence"}.}
-
 \item{prior}{Priors, see \code{\link[=bm_prior]{bm_prior()}}.}
 
-\item{link}{\code{"none"} (separate random effects per part) or \code{"shared"}
-(abundance random intercepts are a scaled copy of the prevalence ones).}
-
-\item{shrinkage}{How information is shared across features and between
-the two parts:
+\item{model_type}{How information is shared. For feature \code{j} and exposure
+coefficient \code{k}, the effects are \code{beta^P_jk = mu^P_k + u^P_jk}
+(prevalence) and \code{beta^A_jk = mu^A_k + lambda_k * u^P_jk + e_jk}
+(abundance); the prevalence deviations \code{u^P_jk} are never pooled. Types
+\code{"0"} to \code{"IV"} are nested, each adding one way of sharing information
+across features to the previous one:
 \itemize{
-\item \code{"joint"} (default): one INLA model with both parts and all features.
-Prevalence: one effect per feature, \code{u_P ~ N(0, 2.5^2)} (fixed, no
-pooling). Abundance: \code{u_A = lambda * u_P + e}, where \code{lambda} (one per
-covariate, \code{N(0, 1)} prior) links abundance to prevalence and
-\code{e ~ N(0, 1/tau)} is shared across features (PC prior on \code{tau}).
-This structure is used for the \code{exposure} only; the other covariates
-(adjustment covariates) get one effect per feature and part with a
-fixed \code{N(0, 2.5^2)} prior (see \code{bm_prior(adjustment_sd = )}): no
-pooling, no link and no extra hyperparameters.
-Formula random effects get one copy per part, replicated per feature.
-Residual variances by \code{"vb"}; compositional reference: the median over
-features, on joint posterior samples. Features without both presences
-and absences only enter the abundance part. With \code{evaluate_only},
-\code{"hierarchical"} is used instead. Does not support \code{ordered()} yet.
-\item \code{"none"}: each feature on its own, with the median comparison on
-posterior draws for compositionality.
-\item \code{"hierarchical"}: one INLA model per part with all features. Without
-median comparison, \code{beta_jk ~ N(0, tau_k^2)}; with it,
-\code{beta_jk = mu_k + u_jk}, \code{u_jk ~ N(0, tau_k^2)}, with a PC prior on
-\code{tau_k}; see \code{hierarchical_reference}. Random effects are replicated
-per feature with shared variances. The Gaussian prior has no point
-mass at the reference, so \code{lfsr} controls sign errors, not point
-nulls. Does not support \code{ordered()} or \code{link = "shared"} yet;
-thresholds are not used.
-}}
-
-\item{joint_link}{With \code{shrinkage = "joint"}, the link between the
-abundance and the prevalence effects of the exposure:
-\itemize{
-\item \code{"estimated"} (default): \code{u_A = lambda * u_P + e}, with one \code{lambda}
-per exposure column estimated from all features. The abundance data
-then also inform the prevalence effects, and the other way round.
-\item \code{"none"}: \code{lambda = 0}, so \code{u_A = e}. Both parts are still fitted
-together in one INLA model, with the same priors, residual variances
-and sharing of \code{e} across features, but neither part's effects depend
-on the other's data. Useful to measure what the link adds.
+\item \code{"0"}: nothing shared, as one model per feature (MaAsLin3's model,
+fitted the Bayesian way). Exposure deviations and adjustment effects
+get a fixed \code{N(0, adjustment_sd^2)} prior, \code{lambda = 0}, and each
+feature its own residual variance. The t correction then uses \code{n_j - p}
+degrees of freedom (\code{p}: columns of the design), so the abundance part
+needs at least \code{p + 3} non-zero samples.
+\item \code{"I"}: + residual variances moderated across features, as in limma
+(\code{d0}, \code{s0^2}; see \code{residual_t}).
+\item \code{"II"}: + adjustment effects pooled across features, in each part
+separately: \code{g_jl = m_l + h_jl}, \code{h_jl ~ N(0, 1/tau_l)}, with a common
+mean \code{m_l} and \code{tau_l} estimated (PC prior, \code{random} in \code{\link[=bm_prior]{bm_prior()}}).
+Shrinks the adjustment effects of features with little data towards
+the common effect, not towards 0.
+\item \code{"III"}: + exposure deviations in the abundance pooled across
+features, \code{e_jk ~ N(0, 1/tau_k)}.
+\item \code{"IV"} (default): + the prevalence-abundance link \code{lambda_k}, one per
+exposure coefficient, estimated from all features (\code{N(0, 1)} prior).
+The abundance data then also inform the prevalence effects, and the
+other way round.
+\item \code{"V"}: type \code{"II"} + \code{lambda_k}, without pooling \code{e_jk}.
 }
 
-Not used by the other \code{shrinkage} options, whose parts are always
-separate.}
+Types \code{"III"} and \code{"V"} are meant for ablation studies: in simulations,
+type \code{"IV"} ranked true associations better than both, and type \code{"V"}
+behaved like type \code{"II"}. Pooling the exposure (types \code{"III"} and
+\code{"IV"}) shrinks the abundance effects towards their common value; for
+effect sizes, types \code{"0"} to \code{"II"} are unbiased. With strong
+confounders that have large effects on a few features, pooling the
+adjustment effects (types \code{"II"} to \code{"V"}) can under-adjust them; type
+\code{"I"} adjusts each feature fully.}
 
-\item{exposure}{With \code{shrinkage = "joint"}, the variable(s) of interest:
-names of fixed-effect variables of the formula (for example
-\code{"diagnosis"}). Their coefficients get the full joint structure (link
-\code{lambda} to prevalence and information shared across features, two
-hyperparameters per coefficient); the other covariates are adjustment
-covariates with one effect per feature. Default: the first variable of
-the formula. To give every covariate the full structure, list them all.
-Not used by the other \code{shrinkage} options.}
-
-\item{hierarchical_reference}{Compositional reference used by
-\code{shrinkage = "hierarchical"} under median comparison:
-\itemize{
-\item \code{"mean"} (default): the latent common centre \code{mu_k}. The corrected
-effect is \code{u_jk = beta_jk - mu_k}, whose posterior marginal INLA
-gives directly.
-\item \code{"median"}: the median over features of \code{beta_jk}, computed on joint
-posterior samples. More robust when the true effects go mostly in one
-direction, which pulls \code{mu_k} away from the features with no effect.
-}}
-
-\item{hierarchical_variance}{Residual variances of the abundance part with
-\code{shrinkage = "hierarchical"}, one per feature:
-\itemize{
-\item \code{"vb"} (default): mean-field variational updates alternating with
-INLA. INLA fits the model given the current variances; each variance
-then gets a conjugate update from the INLA residuals (including their
-uncertainty and the random effects), with a common prior on the
-variances estimated from all features as in limma. Repeats until the
-precisions change by less than 1\% (at most 10 INLA fits). No \code{lm()}.
-\item \code{"plugin"}: estimated with \code{lm()} per feature (without the random
-effects) and passed to INLA as fixed weights; INLA only estimates a
-common multiplier. Fastest, but with random effects the relative
-variances are less accurate.
-\item \code{"estimated"}: one Gaussian likelihood per feature, so INLA estimates
-every precision with its uncertainty. Adds one hyperparameter per
-feature, which makes the fit much slower as the number of features
-grows; needs \code{int_strategy = "eb"} with many features.
-}}
+\item{exposure}{The variable(s) of interest: names of fixed-effect
+variables of the formula (for example \code{"diagnosis"}). Their coefficients
+get the structure set by \code{model_type}; the other covariates are
+adjustment covariates. Default: the first variable of the formula.}
 
 \item{int_strategy}{How INLA integrates over the hyperparameters (INLA's
 \code{int.strategy}): \code{"auto"}, \code{"ccd"}, \code{"grid"} or \code{"eb"} (empirical Bayes:
-only the posterior mode of the hyperparameters, much faster with many of
-them). With \code{shrinkage = "joint"}, \code{"auto"} means \code{"eb"}: the model has
-several hyperparameters per coefficient, well estimated from all
-features, and integrating over them (\code{"ccd"}) changes the results little
-but makes the final fit several times slower. With \code{"eb"}, once the
-\code{"vb"} residual variances have converged the last \code{"vb"} fit is used as
-the final fit, with no extra INLA run. Otherwise it applies to
-the hierarchical fits and to \code{hierarchical_variance = "estimated"}.}
+only the posterior mode of the hyperparameters). \code{"auto"} means \code{"eb"}:
+the hyperparameters are well estimated from all features, and
+integrating over them (\code{"ccd"}) changes the results little but makes
+the final fit several times slower. With \code{"eb"}, once the \code{"vb"}
+residual variances have converged the last \code{"vb"} fit is used as the
+final fit, with no extra INLA run.}
 
-\item{residual_t}{With \code{shrinkage = "joint"}, account for the uncertainty
-of the \code{"vb"} residual variances in the abundance effects (default
-\code{TRUE}). INLA fits the abundance part with each residual variance fixed
-at its \code{"vb"} estimate, which treats it as known and makes the
-intervals of features with few non-zero samples too narrow. Averaging
-over the variational posterior of the variance, \code{sigma_j^2 ~ scaled-Inv-chi2(d0 + n_j, .)}, turns the effect into a Student t with
-\code{d0 + n_j} degrees of freedom (\code{n_j}: non-zero samples of feature \code{j}),
-as limma's moderated t. Only the part of the effect that depends on
-\code{sigma_j^2} is inflated (not the prevalence-linked part \code{lambda * u_P};
-Welch-Satterthwaite approximation for the sum). It changes \code{stderr},
-the credible interval, \code{prob_positive}, \code{lfsr} and the median
-comparison, not \code{coef}; with many non-zero samples the correction is
-negligible. No correction when all variances are estimated equal
-(\code{d0 = Inf}). \code{FALSE} gives the Gaussian summaries.}
+\item{residual_t}{Account for the uncertainty of the \code{"vb"} residual
+variances in the abundance effects (default \code{TRUE}). INLA fits the
+abundance part with each residual variance fixed at its \code{"vb"}
+estimate, which treats it as known and makes the intervals of features
+with few non-zero samples too narrow. Averaging over the variational
+posterior of the variance, \code{sigma_j^2 ~ scaled-Inv-chi2(d0 + n_j, .)},
+turns the effect into a Student t with \code{d0 + n_j} degrees of freedom
+(\code{n_j}: non-zero samples of feature \code{j}), as limma's moderated t. Only
+the part of the effect that depends on \code{sigma_j^2} is inflated (not the
+prevalence-linked part \code{lambda * u_P}; Welch-Satterthwaite approximation
+for the sum). It changes \code{stderr}, the credible interval,
+\code{prob_positive}, \code{lfsr} and the median comparison, not \code{coef}; with
+many non-zero samples the correction is negligible. No correction when
+all variances are estimated equal (\code{d0 = Inf}). \code{FALSE} gives the
+Gaussian summaries.}
 
 \item{median_comparison_abundance, median_comparison_prevalence}{Compare
 each coefficient with the median of that coefficient across features
 instead of with zero, as in \code{maaslin3()}. This corrects for
 compositionality: with relative abundances, when some features increase
 the others appear to decrease. On by default for abundance, off for
-prevalence (as in MaAsLin3). The comparison is done on posterior draws,
-so \code{lfsr}, \code{prob_positive} and the q-values refer to
-\code{coef - median}; see Details.}
+prevalence (as in MaAsLin3); see Details.}
 
 \item{median_comparison_abundance_threshold, median_comparison_prevalence_threshold}{Minimum distance from the median for an effect to count, on the
 coefficient scale. With threshold \code{t}, \code{lfsr = min(P(delta <= t), P(delta >= -t))} where \code{delta = coef - median}.}
@@ -207,61 +151,31 @@ coefficient scale. With threshold \code{t}, \code{lfsr = min(P(delta <= t), P(de
 \item{subtract_median}{If \code{TRUE}, \code{coef}, \code{stderr} and the credible
 interval describe \code{coef - median} instead of the raw coefficient.}
 
-\item{n_draws}{Number of posterior draws per coefficient used for the
-median comparison (at most 1000 joint draws for \code{"joint"} and
-\code{"hierarchical"}, taken from INLA's Gaussian approximation of the
-latent field; their other summaries are computed exactly from it,
-without draws).}
+\item{n_draws}{Number of joint posterior draws used for the median
+comparison.}
 
-\item{selection}{Rule turning posteriors into \code{qval_individual} and
-\code{qval_joint} (and \code{significant_results.tsv}). Every rule is applied
-separately for each coefficient (e.g. \code{diagnosisCD}), so covariates
-with many associations do not lend discoveries to the others (MaAsLin3
-pools all coefficients):
-\itemize{
-\item \code{"bh_lfsr"} (default): Benjamini-Hochberg on \code{2 * lfsr} within each
-coefficient and model part; joint as MaAsLin3, \code{pbeta(min(p), 1, 2)}
-then BH. It kept the false discovery rate at the nominal level in
-simulations.
-\item \code{"rope"}: probability that the corrected effect is practically null,
-\verb{P(|effect| <= rope_delta)}, from a normal approximation of the
-posterior; q-value = running mean of the sorted probabilities
-(Bayesian FDR for relevant effects). Too liberal for features whose
-effects are not shrunk.
-\item \code{"lfsr"}: running mean of the sorted \code{lfsr} (Bayesian false sign
-rate). Too liberal when many features have no effect.
-}}
-
-\item{rope_delta}{Half-width of the region of practical equivalence for
-\code{selection = "rope"}, on the coefficient scale (0.5 on log2 is a
-1.4-fold change).}
-
-\item{save_models}{Keep the INLA fit of every feature in the result.}
+\item{save_models}{Keep the INLA fit in the result (\code{fits$joint}).}
 
 \item{cores}{Number of threads used by INLA.}
 
-\item{verbosity}{\code{"FINEST"}, \code{"DEBUG"} or \code{"INFO"} print progress (with
-\code{shrinkage = "joint"}, also each \code{"vb"} iteration with its time, the
-final fit and the posterior summaries); any other value, such as
-\code{"WARN"}, is quiet.}
+\item{verbosity}{\code{"FINEST"}, \code{"DEBUG"} or \code{"INFO"} print progress (each
+\code{"vb"} iteration with its time, the final fit and the posterior
+summaries); any other value, such as \code{"WARN"}, is quiet.}
 
 \item{...}{Other \code{maaslin3()} arguments. They are accepted for
-compatibility but not used yet; a warning lists them.}
+compatibility but not used; a warning lists them.}
 }
 \value{
 An object of class \code{bayome}: a list with \code{results} (one row per
-feature, coefficient and model part), \code{fits} (INLA fits if
-\code{save_models = TRUE}), \code{lambda} (the estimated prevalence-abundance
-links, one per coefficient, with \code{shrinkage = "joint"}, all 0 with
-\code{joint_link = "none"}; otherwise \code{NULL}), the processed \code{data} and \code{metadata}, the INLA
-\code{model} specification and the \code{settings}. Results columns follow
+feature, coefficient and model part), \code{fits} (the INLA fit in
+\code{fits$joint} if \code{save_models = TRUE}), \code{lambda} (the estimated
+prevalence-abundance links, one per exposure coefficient; \code{NULL} for
+model types without the link), the processed \code{data} and \code{metadata}, the
+INLA \code{model} specification and the \code{settings}. Results columns follow
 MaAsLin3 (\code{feature}, \code{metadata}, \code{value}, \code{name}, \code{coef}, \code{stderr},
 \code{qval_individual}, \code{qval_joint}, \code{error}, \code{model}, \code{N}, \code{N_not_zero}):
-\code{coef} and \code{stderr} are the posterior mean and standard deviation, and
-the q-values follow \code{selection} (Benjamini-Hochberg on \code{2 * lfsr} by
-default). With \code{shrinkage = "joint"} and \code{save_models = TRUE}, the fit is
-in \code{fits$joint}, with the estimated links in \code{attr(fits$joint, "bm_lambda")}. Extra
-columns: \code{lower_95}, \code{upper_95} (95\% credible interval),
+\code{coef} and \code{stderr} are the posterior mean and standard deviation.
+Extra columns: \code{lower_95}, \code{upper_95} (95\% credible interval),
 \code{prob_positive} (posterior probability that the effect is positive),
 \code{lfsr} and \code{lfsr_joint} (local false sign rates) and \code{null_hypothesis}
 (the posterior mean of the median used as reference; 0 when the
@@ -282,23 +196,27 @@ default), Gaussian likelihood, using only the samples where the feature
 is present.
 }
 
-By default (\code{shrinkage = "joint"}) all features and both parts are fitted
-in one INLA model. Prevalence effects are estimated feature by feature;
-abundance effects are shrunk towards what each feature's prevalence effect
-suggests, \code{u_A = lambda * u_P + e}, with one \code{lambda} per covariate
-estimated from all features and \code{e} shared across features.
+All features and both parts are fitted in one INLA model. The model
+distinguishes the \code{exposure} (the variable of interest) from the
+adjustment covariates (all the others), and \code{model_type} sets how much
+information is shared across features and between the two parts.
 
 As in MaAsLin3, the pipeline is normalise, filter, transform, then fit.
 
 \strong{Median comparison.} For each coefficient (for example \code{diagnosisCD})
-and posterior draw, the median across features is computed, and each
-feature's draw is compared with it: \code{delta = beta - median}. Features are
-fitted separately, so their posteriors are independent and the draws can
-be combined directly; the posterior of \code{delta} therefore includes the
-uncertainty of the median, and the fact that each feature contributes to
-it. Rows with an \code{error}, and coefficients present in fewer than three
-features, do not take part. Draws are random: call \code{set.seed()} first for
-reproducible results.
+and joint posterior draw, the median across features is computed, and
+each feature's draw is compared with it: \code{delta = beta - median}. The
+posterior of \code{delta} therefore includes the uncertainty of the median,
+and the fact that each feature contributes to it. Coefficients present
+in fewer than three features are compared with zero. Draws are random:
+call \code{set.seed()} first for reproducible results.
+
+\strong{Selection.} \code{qval_individual} is Benjamini-Hochberg on \code{2 * lfsr},
+separately for each coefficient (for example \code{diagnosisCD}) and model
+part, so that covariates with many associations do not lend discoveries
+to the others (MaAsLin3 pools all coefficients). \code{qval_joint} tests
+"associated in at least one part", as MaAsLin3: \code{pbeta(min(p), 1, 2)} on
+the two parts' \code{2 * lfsr}, then BH within each coefficient.
 }
 \references{
 Nickols WA, Kuntz T, Shen J, Maharjan S, Mallick H, Franzosa EA,

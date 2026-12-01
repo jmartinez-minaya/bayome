@@ -15,35 +15,40 @@ bm_prior(
 )
 }
 \arguments{
-\item{random}{PC prior for random-effect standard deviations, as
-\code{c(u, alpha)}.}
+\item{random}{PC prior for the standard deviations of the formula's
+random effects and of the effects pooled across features (exposure
+deviations in model types \code{"III"} and \code{"IV"}, adjustment effects in
+types \code{"II"} to \code{"V"}), as \code{c(u, alpha)}.}
 
 \item{ordered}{PC prior for the standard deviation of the \code{rw1} effect
-used for \code{ordered()} variables, as \code{c(u, alpha)}.}
+that \code{\link[=bm_inla_formula]{bm_inla_formula()}} uses for \code{ordered()} variables, as
+\code{c(u, alpha)}.}
 
 \item{strata_log_prec}{Fixed log-precision for \code{strata()} effects. A very
 small precision (large variance) makes each stratum act as its own free
 intercept, which mimics conditioning on the strata.}
 
-\item{fixed_sd_prevalence}{Prior standard deviation of the fixed effects
-(log-odds scale) in the prevalence model. The default, 2.5, is weakly
-informative for standardised covariates and keeps estimates finite under
-complete separation (for example a feature present in every case).}
+\item{fixed_sd_prevalence}{Prior standard deviation, on the log-odds
+scale, of the common effects in the prevalence part and of each
+feature's prevalence deviation from them (\code{u^P}, never pooled). The
+default, 2.5, is weakly informative for standardised covariates and
+keeps estimates finite under complete separation (for example a feature
+present in every case).}
 
-\item{fixed_sd_abundance}{Prior standard deviation of the fixed effects
-(log2 abundance scale) in the abundance model.}
+\item{fixed_sd_abundance}{Prior standard deviation of the common effects
+(log2 abundance scale) in the abundance part.}
 
-\item{adjustment_sd}{Prior standard deviation of the effect of each
-adjustment covariate on each feature (the covariates that are not the
-\code{exposure} of \code{\link[=bayome]{bayome()}} with \code{shrinkage = "joint"}), in both parts:
-log-odds for prevalence, log2 for abundance. These effects are not
-shared across features, so the prior is fixed; the default, 2.5, is
-weakly informative for standardised covariates.}
+\item{adjustment_sd}{Prior standard deviation, in both parts (log-odds
+for prevalence, log2 for abundance), of the per-feature effects that
+are not pooled: adjustment effects in model types \code{"0"} and \code{"I"}, and
+abundance deviations of the exposure in types \code{"0"}, \code{"I"}, \code{"II"} and
+\code{"V"}. The default, 2.5, is weakly informative for standardised
+covariates.}
 
 \item{residual}{Prior of the residual variances of the abundance part,
 one per feature, \code{sigma2_j ~ scaled-Inv-chi2(d0, s0^2)}, used by the
-\code{"vb"} updates (\code{shrinkage = "joint"}, and \code{"hierarchical"} with
-\code{hierarchical_variance = "vb"}):
+\code{"vb"} updates of model types \code{"I"} to \code{"V"} (type \code{"0"} gives each
+feature its own variance):
 \itemize{
 \item \code{NULL} (default): \code{d0} and \code{s0^2} are estimated from all features by
 the method of moments, as in limma (empirical Bayes). The variances
@@ -59,10 +64,9 @@ variance towards \code{s0_2}.
 }
 \value{
 An object of class \code{bm_prior}: a list with \code{hyper} (the \code{hyper}
-lists passed to INLA's \code{f()}), \code{fixed} (prior precisions of the
-fixed effects for the \code{prevalence} and \code{abundance} parts, and of the
-per-feature \code{adjustment} effects) and \code{residual} (\code{NULL} or
-\code{c(d0 = , s0_2 = )}).
+lists passed to INLA's \code{f()}), \code{fixed} (prior precisions for the
+\code{prevalence} and \code{abundance} parts and for the unpooled per-feature
+effects, \code{adjustment}) and \code{residual} (\code{NULL} or \code{c(d0 = , s0_2 = )}).
 }
 \description{
 Collects the priors used by bayome. Precisions of random effects and of

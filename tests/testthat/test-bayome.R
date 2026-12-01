@@ -1,0 +1,224 @@
+sim_hurdle <- function(n = 80, J = 4, seed = 7) {
+  set.seed(seed)
+  meta <- data.frame(
+    diagnosis = factor(sample(c("nonIBD", "CD"), n, TRUE),
+                       levels = c("nonIBD", "CD")),
+    age = rnorm(n, 45, 12),
+    stage = factor(sample(c("low", "mid", "high"), n, TRUE),
+                   levels = c("low", "mid", "high")),
+    subject = rep(paste0("s", seq_len(n / 4)), each = 4),
+    row.names = paste0("S", seq_len(n))
+  )
+  dx <- as.numeric(meta$diagnosis == "CD")
+  counts <- sapply(seq_len(J), function(j) {
+    bp <- if (j == 1) 2 else 0
+    pres <- rbinom(n, 1, stats::plogis(0.2 + bp * dx))
+    round(pres * exp(4 + rnorm(n, 0, 0.4)))
+  })
+  colnames(counts) <- paste0("taxon", seq_len(J))
+  rownames(counts) <- rownames(meta)
+  list(meta = meta, counts = counts)
+}
+
+test_that("preprocessing mirrors maaslin3 (TSS, NA for zeros, log2)", {
+  x <- data.frame(a = c(0, 2, 6), b = c(4, 2, 2), row.names = c("s1", "s2", "s3"))
+  nx <- .bm_normalize(x, "TSS", 0)
+  expect_true(is.na(nx$a[1]))
+  expect_equal(nx$b, c(1, 0.5, 0.25))
+  expect_equal(.bm_transform(nx, "LOG")$b, log2(c(1, 0.5, 0.25)))
+  expect_equal(ncol(.bm_filter(nx, 0, 0.7, 1.01, 0)), 1)
+})
+
+test_that("arguments are checked", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 2)
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, model_type = "VI",
+                      verbosity = "quiet"), "model_type")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis + ordered(stage),
+                      verbosity = "quiet"), "ordered")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, exposure = "nope",
+                      verbosity = "quiet"), "not found")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, residual_t = NA,
+                      verbosity = "quiet"), "residual_t")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, prior = list(),
+                      verbosity = "quiet"), "bm_prior")
+})
+
+test_that("the default model fits both parts and recovers a prevalence effect", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 6)
+  out <- file.path(tempdir(), "bm_test_out")
+  set.seed(3)
+  fit <- bayome(s$counts, s$meta, output = out,
+                formula = ~ diagnosis + (1 | subject),
+                reference = "diagnosis,nonIBD", n_draws = 300, save_models = TRUE,
+                verbosity = "quiet")
+  expect_s3_class(fit, "bayome")
+  expect_identical(fit$settings$model_type, "IV")
+  r <- fit$results
+  expect_setequal(unique(r$model), c("prevalence", "abundance"))
+  expect_true(all(c("coef", "stderr", "qval_individual", "qval_joint",
+                    "lfsr", "N_not_zero") %in% names(r)))
+  ok <- r[is.na(r$error), ]
+  expect_true(all(is.finite(ok$coef) & is.finite(ok$lfsr)))
+  expect_true(all(ok$lower_95 <= ok$coef & ok$coef <= ok$upper_95))
+  hit <- r[r$feature == "taxon1" & r$model == "prevalence" & r$name == "diagnosisCD", ]
+  expect_equal(nrow(hit), 1)
+  expect_gt(hit$coef, 0.5)
+  expect_lt(hit$lfsr, 0.05)
+  # lambda: one per exposure coefficient, also stored with the fit
+  expect_named(fit$lambda, "diagnosisCD")
+  expect_true(is.finite(fit$lambda))
+  expect_identical(attr(fit$fits$joint, "bm_lambda"), fit$lambda)
+  expect_true(file.exists(file.path(out, "all_results.tsv")))
+  expect_true(file.exists(file.path(out, "significant_results.tsv")))
+})
+
+test_that("parts that cannot be fitted get a reason", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 4)
+  s$counts[, 2] <- 10 + seq_len(nrow(s$counts))  # present everywhere
+  s$counts[-(1:2), 3] <- 0                        # two non-zero samples
+  set.seed(1)
+  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+                verbosity = "quiet")
+  r <- fit$results
+  expect_match(r$error[r$feature == "taxon2" & r$model == "prevalence"],
+               "present in all samples")
+  expect_true(is.na(r$error[r$feature == "taxon2" & r$model == "abundance"]))
+  expect_match(r$error[r$feature == "taxon3" & r$model == "abundance"], "Too few")
+  expect_true(is.na(r$error[r$feature == "taxon3" & r$model == "prevalence"]))
+
+  # with fewer than two features left, nothing is fitted and every row says why
+  f1 <- bayome(s$counts[, 1, drop = FALSE], s$meta, formula = ~ diagnosis,
+               normalization = "NONE", verbosity = "quiet")
+  expect_equal(nrow(f1$results), 2)
+  expect_true(all(!is.na(f1$results$error)))
+  expect_true(all(grepl("Fewer than two", f1$results$error)))
+})
+
+test_that("unsupported arguments warn", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 3)
+  expect_warning(bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 100,
+                        augment = TRUE, verbosity = "quiet"),
+                 "augment")
+})
+
+test_that("the median used as null hypothesis is reported", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 4)
+  set.seed(1)
+  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 500,
+                verbosity = "quiet")
+  r <- fit$results
+  ab <- r[r$model == "abundance" & is.na(r$error), ]
+  expect_true(all(ab$null_hypothesis != 0))
+  expect_true(all(r$null_hypothesis[r$model == "prevalence"] == 0))
+
+  off <- bayome(s$counts, s$meta, formula = ~ diagnosis,
+                median_comparison_abundance = FALSE, verbosity = "quiet")
+  expect_true(all(off$results$null_hypothesis == 0))
+
+  # a threshold larger than any effect leaves nothing beyond the median
+  set.seed(1)
+  thr <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 500,
+                median_comparison_abundance_threshold = 50, verbosity = "quiet")
+  ta <- thr$results[thr$results$model == "abundance" & is.na(thr$results$error), ]
+  expect_true(all(ta$lfsr > 0.99))
+})
+
+test_that("moment estimator recovers a common variance prior", {
+  set.seed(4)
+  d <- rep(20, 400)
+  sigma2 <- 30 * 0.5 / rchisq(400, df = 30)       # Inv-chi2(d0 = 30, s0^2 = 0.5)
+  s2 <- sigma2 * rchisq(400, df = d) / d
+  m <- .bm_moderate_variances(s2, d)
+  expect_equal(m$s02, 0.5, tolerance = 0.1)
+  expect_gt(m$d0, 15)
+  expect_lt(m$d0, 60)
+  expect_identical(.bm_moderate_variances(rep(1, 50), rep(10, 50))$d0, Inf)
+})
+
+test_that("bm_prior(residual = ) fixes the residual variance prior", {
+  expect_null(bm_prior()$residual)
+  expect_equal(bm_prior(residual = c(3, 1))$residual, c(d0 = 3, s0_2 = 1))
+  expect_error(bm_prior(residual = 1), "residual")
+  expect_error(bm_prior(residual = c(3, -1)), "residual")
+  expect_error(bm_prior(residual = c(Inf, 1)), "residual")
+  m <- .bm_moderate_variances(c(0.1, 5, 2), c(10, 10, 10), fixed = c(d0 = 3, s0_2 = 1))
+  expect_equal(m, list(d0 = 3, s02 = 1))
+})
+
+test_that("a fixed residual prior is used by the vb updates", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 6)
+  # A very strong prior pulls every residual variance to s0_2.
+  set.seed(3)
+  fj <- bayome(s$counts, s$meta, formula = ~ diagnosis, n_draws = 200,
+               prior = bm_prior(residual = c(1e6, 0.3)), save_models = TRUE,
+               verbosity = "quiet")
+  vj <- attr(fj$fits$joint, "bm_residual_variance")
+  expect_equal(unname(vj), rep(0.3, length(vj)), tolerance = 1e-3)
+  expect_equal(attr(fj$fits$joint, "bm_vb")$d0, 1e6)
+})
+
+test_that("the exposure gets its own structure, adjustment covariates are pooled", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 6)
+  set.seed(3)
+  expect_message(
+    fit <- bayome(s$counts, s$meta, formula = ~ diagnosis + age + (1 | subject),
+                  n_draws = 300, save_models = TRUE, verbosity = "INFO"),
+    "exposure = \"diagnosis\"")
+  expect_named(fit$lambda, "diagnosisCD")
+  expect_identical(fit$settings$exposure, "diagnosis")
+  r <- fit$results[is.na(fit$results$error), ]
+  age <- r[r$name == "age", ]
+  expect_setequal(unique(age$model), c("prevalence", "abundance"))
+  expect_true(all(is.finite(age$coef) & age$lower_95 <= age$upper_95))
+  # Hyperparameters: lambda and tau for diagnosisCD, one tau per part for
+  # age, one random-effect precision per part.
+  hp <- rownames(fit$fits$joint$summary.hyperpar)
+  expect_length(hp, 6)
+  expect_equal(sum(grepl("age", hp)), 2)
+
+  # Every covariate as exposure: one lambda each.
+  fit2 <- bayome(s$counts, s$meta, formula = ~ diagnosis + age,
+                 exposure = c("diagnosis", "age"), n_draws = 300,
+                 verbosity = "quiet")
+  expect_named(fit2$lambda, c("diagnosisCD", "age"))
+})
+
+test_that("q-values are BH on 2 * lfsr within each coefficient and part", {
+  res <- data.frame(
+    feature = rep(c("a", "b", "c"), each = 2), name = "x",
+    model = rep(c("prevalence", "abundance"), 3),
+    lfsr = c(0.001, 0.3, 0.4, 0.45, 0.01, 0.002), stringsAsFactors = FALSE)
+  bh <- .bm_add_qvalues(res)
+  pr <- res$model == "prevalence"
+  expect_equal(bh$qval_individual[pr], p.adjust(pmin(2 * res$lfsr[pr], 1), "BH"))
+  pj <- pbeta(pmin(2 * c(0.001, 0.4, 0.002), 1), 1, 2)
+  expect_equal(unname(bh$qval_joint[c(1, 3, 5)]), p.adjust(pj, "BH"))
+  expect_equal(bh$lfsr_joint, rep(c(0.001, 0.4, 0.002), each = 2))
+})
+
+test_that("q-values are computed separately for each coefficient", {
+  # Coefficient "z" has many strong effects; "x" has none. Pooling them would
+  # let the null features of "x" through.
+  set.seed(1)
+  n <- 100
+  res <- data.frame(
+    feature = rep(sprintf("f%03d", seq_len(n)), 2),
+    name = rep(c("x", "z"), each = n), model = "prevalence",
+    lfsr = c(stats::runif(n, 0.002, 0.5), rep(1e-4, n)), stringsAsFactors = FALSE)
+  bh <- .bm_add_qvalues(res)
+  ix <- res$name == "x"
+  expect_equal(bh$qval_individual[ix], p.adjust(pmin(2 * res$lfsr[ix], 1), "BH"))
+  expect_true(all(bh$qval_individual[ix] > 0.1))
+  expect_true(all(bh$qval_individual[!ix] < 0.01))
+  # Pooled BH would have selected some null features of "x".
+  pooled <- p.adjust(pmin(2 * res$lfsr, 1), "BH")
+  expect_gt(sum(pooled[ix] <= 0.1), 0)
+  expect_equal(bh$qval_joint[ix], bh$qval_individual[ix])
+})
