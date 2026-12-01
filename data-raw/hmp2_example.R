@@ -1,6 +1,6 @@
 # Fits bayome to the HMP2 example data and saves the results used by the
-# vignette (vignettes/bayome.Rmd). The fit takes several minutes, so the
-# vignette reads these saved results instead of fitting the model.
+# article (vignettes/articles/hmp2.Rmd). The fit takes several minutes, so the
+# article reads these saved results instead of fitting the model.
 #
 # Run from the package root (the folder with DESCRIPTION), either
 #   Rscript data-raw/hmp2_example.R

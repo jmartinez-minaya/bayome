@@ -40,26 +40,6 @@ test_that("linear combinations get exact Gaussian moments", {
   expect_error(.bm_latent_index(g, "c", 2), "out of range")
 })
 
-test_that("draws follow the Gaussian approximation", {
-  fit <- fake_fit()
-  g <- .bm_latent_gaussian(fit)
-  W <- .bm_lincombs(g, 2, list(list(tag = "c", index = 1),
-                               list(tag = "a", index = 1:2)))
-  set.seed(3)
-  d <- .bm_lincomb_draws(g, W, 20000, max_cells = 5 * 3000)
-  Q <- as.matrix(Matrix::forceSymmetric(fit$misc$configs$config[[1]]$Q, "U"))
-  Wd <- as.matrix(W)
-  expect_equal(rowMeans(d), as.numeric(crossprod(Wd, g$configs[[1]]$mean)),
-               tolerance = 0.05)
-  expect_equal(stats::cov(t(d)), t(Wd) %*% solve(Q) %*% Wd, tolerance = 0.05,
-               ignore_attr = TRUE)
-  set.seed(3)
-  expect_equal(.bm_lincomb_draws(g, W, 50), {
-    set.seed(3)
-    .bm_lincomb_draws(g, W, 50)
-  })
-})
-
 test_that("several configurations give a mixture", {
   fit <- fake_fit(n_config = 3)
   g <- .bm_latent_gaussian(fit)
@@ -76,26 +56,48 @@ test_that("several configurations give a mixture", {
   expect_equal(st$prob_positive, 1 - cdf(0))
 })
 
-test_that("median comparison uses joint draws only when asked", {
+test_that("median comparison uses the mean of the central features, exactly", {
   fit <- fake_fit()
   g <- .bm_latent_gaussian(fit)
-  W <- .bm_lincombs(g, 4, list(list(tag = "a", index = c(1, 2, 1, 2)),
-                               list(tag = "b", index = c(1, 1, 2, 2))))
-  plain <- .bm_coef_results(g, W, compare = FALSE, subtract_median = FALSE, 100)
-  expect_equal(plain$null_hypothesis, rep(0, 4))
+  # five combinations; the third has the median posterior mean
+  W <- .bm_lincombs(g, 5, list(list(tag = "a", index = c(1, 2, 1, 2, 1)),
+                               list(tag = "b", index = c(1, 1, 2, 2, 1)),
+                               list(tag = "c", index = 1, weight = c(0, 0, 0, 0, 3))))
+  plain <- .bm_coef_results(g, W, compare = FALSE, subtract_median = FALSE)
+  expect_equal(plain$null_hypothesis, rep(0, 5))
   expect_equal(plain[, 1:6], .bm_lincomb_summary(g, W))
-  set.seed(1)
-  cmp <- .bm_coef_results(g, W, compare = TRUE, subtract_median = TRUE, 4000)
-  expect_true(all(cmp$null_hypothesis == cmp$null_hypothesis[1]))
-  expect_equal(median(cmp$coef), 0, tolerance = 0.1)
+  # 20% of five features, but at least two: the two closest to the median
+  centre <- order(abs(rank(plain$coef) - 3))[1:2]
+  ref <- (W[, centre[1]] + W[, centre[2]]) / 2
+  Wd <- W - matrix(ref, nrow(W), 5)
+  exact <- .bm_lincomb_summary(g, Matrix::Matrix(Wd, sparse = TRUE))
+  cmp <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE)
+  expect_equal(cmp$coef, plain$coef)                 # raw coefficients kept
+  expect_equal(cmp$lfsr, exact$lfsr)
+  expect_equal(cmp$prob_positive, exact$prob_positive)
+  expect_equal(unique(cmp$null_hypothesis), mean(plain$coef[centre]))
+  expect_true(all(is.finite(cmp$lfsr)))
+  sub <- .bm_coef_results(g, W, compare = TRUE, subtract_median = TRUE)
+  expect_equal(sub[, 1:4], exact[, 1:4])
+  expect_equal(sum(sub$coef[centre]), 0)
+  # deterministic: no draws
+  expect_identical(.bm_coef_results(g, W, TRUE, FALSE), cmp)
   # a threshold beyond every delta: no sign is certain
-  set.seed(1)
-  thr <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE, 4000,
-                          threshold = 100)
-  expect_equal(thr$lfsr, rep(1, 4))
+  thr <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE, threshold = 100)
+  expect_equal(thr$lfsr, rep(1, 5), tolerance = 1e-8)
   # fewer than three features: compared with zero
-  few <- .bm_coef_results(g, W[, 1:2], compare = TRUE, subtract_median = FALSE, 100)
+  few <- .bm_coef_results(g, W[, 1:2], compare = TRUE, subtract_median = FALSE)
   expect_equal(few[, 1:6], .bm_lincomb_summary(g, W[, 1:2]))
+})
+
+test_that("a threshold uses both tails of the posterior", {
+  fit <- fake_fit()
+  g <- .bm_latent_gaussian(fit)
+  W <- .bm_lincombs(g, 2, list(list(tag = "a", index = 1:2)))
+  mo <- .bm_lincomb_moments(g, W)
+  st <- .bm_lincomb_summary(g, W, threshold = 0.3)
+  expect_equal(st$lfsr, pmin(stats::pnorm(0.3, mo$mean, mo$sd),
+                             1 - stats::pnorm(-0.3, mo$mean, mo$sd))[, 1])
 })
 
 test_that("t correction: df = Inf changes nothing", {
@@ -104,10 +106,6 @@ test_that("t correction: df = Inf changes nothing", {
   W <- .bm_lincombs(g, 2, list(list(tag = "c", index = 1),
                                list(tag = "a", index = 1:2)))
   expect_equal(.bm_lincomb_summary(g, W, df = Inf), .bm_lincomb_summary(g, W))
-  set.seed(5)
-  d1 <- .bm_lincomb_draws(g, W, 30)
-  set.seed(5)
-  expect_equal(.bm_lincomb_draws(g, W, 30, df = c(Inf, Inf)), d1)
 })
 
 test_that("t correction of the whole combination is a Student t", {
@@ -172,31 +170,16 @@ test_that("t correction works with several configurations", {
   expect_error(.bm_lincomb_summary(g, W, df = 2), "more than 2")
 })
 
-test_that("t-corrected draws inflate only the scaled part", {
+test_that("the median comparison passes the t correction on", {
   fit <- fake_fit()
   g <- .bm_latent_gaussian(fit)
-  W <- .bm_lincombs(g, 2, list(list(tag = "a", index = 1:2),
-                               list(tag = "b", index = 1:2)))
-  Wa <- .bm_lincombs(g, 2, list(list(tag = "a", index = 1:2)))
-  nu <- c(6, Inf)
-  st <- .bm_lincomb_summary(g, W, df = nu, W_scaled = Wa)
-  set.seed(9)
-  d <- .bm_lincomb_draws(g, W, 40000, df = nu, W_scaled = Wa)
-  expect_equal(rowMeans(d), st$coef, tolerance = 0.02)
-  expect_equal(apply(d, 1, stats::sd), st$stderr, tolerance = 0.03)
-  # the second combination (df = Inf) keeps its Gaussian draws
-  set.seed(9)
-  d0 <- .bm_lincomb_draws(g, W, 40000)
-  expect_equal(apply(d, 1, stats::sd)[2], apply(d0, 1, stats::sd)[2], tolerance = 0.02)
-  # the median comparison passes the correction on
   W4 <- .bm_lincombs(g, 4, list(list(tag = "a", index = c(1, 2, 1, 2)),
                                 list(tag = "b", index = c(1, 1, 2, 2))))
-  set.seed(2)
-  plain <- .bm_coef_results(g, W4, TRUE, FALSE, 4000)
-  set.seed(2)
-  tc <- .bm_coef_results(g, W4, TRUE, FALSE, 4000, df = rep(4, 4))
+  plain <- .bm_coef_results(g, W4, TRUE, TRUE)
+  tc <- .bm_coef_results(g, W4, TRUE, TRUE, df = rep(4, 4))
   expect_equal(tc$coef, plain$coef)
-  expect_true(all(tc$stderr > plain$stderr))
+  expect_true(all(tc$stderr[plain$stderr > 0] > plain$stderr[plain$stderr > 0]))
+  expect_true(all(tc$lfsr >= plain$lfsr - 1e-12))
 })
 
 test_that("joint model summaries match INLA's marginals", {

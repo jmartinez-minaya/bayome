@@ -11,13 +11,17 @@ navbar:
     examples:
       text: Examples
       menu:
-        - text: Coming soon
+        - text: "HMP2: inflammatory bowel disease"
+          href: articles/hmp2.html
 
 reference:
   - title: Fitting models
     contents:
       - bayome
       - bm_prior
+  - title: Comparing models
+    contents:
+      - bm_criteria
   - title: Plots
     contents:
       - bm_plot

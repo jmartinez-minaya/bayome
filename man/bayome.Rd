@@ -34,7 +34,6 @@ bayome(
   median_comparison_abundance_threshold = 0,
   median_comparison_prevalence_threshold = 0,
   subtract_median = FALSE,
-  n_draws = 1000,
   save_models = FALSE,
   cores = 1,
   verbosity = "FINEST",
@@ -145,14 +144,11 @@ compositionality: with relative abundances, when some features increase
 the others appear to decrease. On by default for abundance, off for
 prevalence (as in MaAsLin3); see Details.}
 
-\item{median_comparison_abundance_threshold, median_comparison_prevalence_threshold}{Minimum distance from the median for an effect to count, on the
-coefficient scale. With threshold \code{t}, \code{lfsr = min(P(delta <= t), P(delta >= -t))} where \code{delta = coef - median}.}
+\item{median_comparison_abundance_threshold, median_comparison_prevalence_threshold}{Minimum distance from the reference for an effect to count, on the
+coefficient scale. With threshold \code{t}, \code{lfsr = min(P(delta <= t), P(delta >= -t))} where \code{delta = coef - reference}.}
 
 \item{subtract_median}{If \code{TRUE}, \code{coef}, \code{stderr} and the credible
-interval describe \code{coef - median} instead of the raw coefficient.}
-
-\item{n_draws}{Number of joint posterior draws used for the median
-comparison.}
+interval describe \code{coef - reference} instead of the raw coefficient.}
 
 \item{save_models}{Keep the INLA fit in the result (\code{fits$joint}).}
 
@@ -178,8 +174,8 @@ MaAsLin3 (\code{feature}, \code{metadata}, \code{value}, \code{name}, \code{coef
 Extra columns: \code{lower_95}, \code{upper_95} (95\% credible interval),
 \code{prob_positive} (posterior probability that the effect is positive),
 \code{lfsr} and \code{lfsr_joint} (local false sign rates) and \code{null_hypothesis}
-(the posterior mean of the median used as reference; 0 when the
-coefficient was compared with zero).
+(the posterior mean of the reference; 0 when the coefficient was
+compared with zero).
 }
 \description{
 Main entry point of bayome. The arguments follow \code{maaslin3::maaslin3()}
@@ -203,13 +199,16 @@ information is shared across features and between the two parts.
 
 As in MaAsLin3, the pipeline is normalise, filter, transform, then fit.
 
-\strong{Median comparison.} For each coefficient (for example \code{diagnosisCD})
-and joint posterior draw, the median across features is computed, and
-each feature's draw is compared with it: \code{delta = beta - median}. The
-posterior of \code{delta} therefore includes the uncertainty of the median,
-and the fact that each feature contributes to it. Coefficients present
-in fewer than three features are compared with zero. Draws are random:
-call \code{set.seed()} first for reproducible results.
+\strong{Median comparison.} For each coefficient (for example \code{diagnosisCD}),
+each feature is compared with a robust reference, as MaAsLin3 does with
+the median across features: the mean of the central 20\% of features
+(those whose posterior means are closest to the median). The difference
+\code{delta = beta - reference} is a linear combination of the latent field,
+so its posterior, including the uncertainty of the reference and its
+covariance with the feature, is computed exactly from INLA's Gaussian
+approximation, without sampling: the results are reproducible and the
+\code{lfsr} keeps its resolution for very small values. Coefficients present
+in fewer than three features are compared with zero.
 
 \strong{Selection.} \code{qval_individual} is Benjamini-Hochberg on \code{2 * lfsr},
 separately for each coefficient (for example \code{diagnosisCD}) and model

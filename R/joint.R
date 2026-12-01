@@ -45,9 +45,9 @@
 # The residual variances are fixed in each INLA fit and updated between fits
 # ("vb"); with residual_t, the abundance effects get a t correction for their
 # uncertainty (gaussian.R). Under median comparison, effects are compared
-# with their median over features, computed on joint draws from INLA's
-# Gaussian approximation of the latent field; all other summaries are
-# computed exactly from that approximation, without sampling.
+# with the mean of the central features, a robust, median-like reference
+# (gaussian.R). All summaries are computed exactly from INLA's Gaussian
+# approximation of the latent field, without sampling.
 
 .bm_model_types <- c("0", "I", "II", "III", "IV", "V")
 
@@ -66,7 +66,7 @@
 # Returns the results rows, the INLA fit and lambda (NULL without the link).
 .bm_fit_joint <- function(features, ok_prev, ok_abun, model, design, prior,
                           model_type, exposure_cols, compare, threshold,
-                          subtract_median, n_draws, control) {
+                          subtract_median, control) {
   flags <- .bm_model_flags[model_type, ]
   moderate <- flags$moderate
   pool_adj <- flags$pool_adj
@@ -189,17 +189,17 @@
   stack$.bm_ntrials <- rep(1, N)
   n_j <- tabulate(abun$j, nbins = J)
   ctrl_family <- list(list(), list(hyper = list(prec = list(initial = 0, fixed = TRUE))))
-  # One INLA fit. `predictor`: compute the linear predictor (needed only by
-  # the "vb" updates); `theta`: hyperparameter mode of the previous fit, used
-  # as a warm start.
+  # One INLA fit, with the summaries of the linear predictor (used by the
+  # "vb" updates and by bm_criteria()). `theta`: hyperparameter mode of the
+  # previous fit, used as a warm start.
   run <- function(prec_j, config = FALSE, strategy = control$int_strategy,
-                  predictor = TRUE, theta = NULL) {
+                  theta = NULL) {
     stack$.bm_scale <- c(rep(1, NP), prec_j[abun$j])
     INLA::inla(formula, data = stack, family = c("binomial", "gaussian"),
                Ntrials = .bm_ntrials, scale = .bm_scale,
                control.family = ctrl_family,
                control.fixed = list(mean = 0, prec = prec),
-               control.predictor = list(compute = predictor),
+               control.predictor = list(compute = TRUE),
                control.compute = list(config = config, return.marginals = FALSE,
                                       return.marginals.predictor = FALSE),
                control.inla = list(int.strategy = strategy),
@@ -295,8 +295,8 @@
   } else {
     say(sprintf("  Final fit (int_strategy = \"%s\")...", final_strategy))
     t0 <- Sys.time()
-    fit <- run(prec_j, config = TRUE, strategy = final_strategy, predictor = FALSE,
-               theta = theta)
+    # (the linear predictor is kept for bm_criteria())
+    fit <- run(prec_j, config = TRUE, strategy = final_strategy, theta = theta)
     seconds <- c(seconds, final = as.numeric(difftime(Sys.time(), t0, units = "secs")))
     say(sprintf("  Final fit done (%.0f s). Computing the posterior summaries...",
                 seconds[["final"]]))
@@ -319,6 +319,13 @@
     rep(Inf, J)
   }
   attr(fit, "bm_residual_variance") <- stats::setNames(1 / prec_j, feats)
+  # The observations, in the order of the linear predictor, for bm_criteria():
+  # the response (presence or log2 abundance) and, for abundance, the
+  # precision the fit used.
+  attr(fit, "bm_obs") <- data.frame(
+    part = rep(.bm_parts, c(NP, NA_)), feature = feats[rows$j],
+    y = c(prev$y, abun$y), prec = c(rep(NA_real_, NP), prec_j[abun$j]),
+    stringsAsFactors = FALSE)
   attr(fit, "bm_vb") <- list(iterations = vb_iter, last_change = change,
                              changes = changes, d0 = mom$d0, s02 = mom$s02,
                              df = stats::setNames(df_abun, feats), seconds = seconds,
@@ -332,7 +339,7 @@
   #   adjustment  beta_j = g_j, one per part (m + h_j when pooled, model
   #               types II-V).
   # Means, sds, intervals and P(> 0) are exact under INLA's Gaussian
-  # approximation; joint draws are only made for the median comparison.
+  # approximation, also under median comparison (gaussian.R).
   # Abundance effects get the t correction for the uncertainty of sigma_j^2,
   # applied only to the part that depends on it: mu^A + e_j (exposure) or g_j
   # (adjustment), not the prevalence copy lambda u^P_j.
@@ -385,7 +392,7 @@
         # without the prevalence copy (the last term, when present)
         if (is_exp[k] && estimate_link) W_scaled <- .bm_lincombs(g, length(jj), terms[1:2])
       }
-      st <- .bm_coef_results(g, W, compare[[part]], subtract_median, n_draws,
+      st <- .bm_coef_results(g, W, compare[[part]], subtract_median,
                              threshold = threshold[[part]], df = df, W_scaled = W_scaled)
       out[[length(out) + 1]] <- data.frame(
         feature = feats[take], metadata = info$metadata[k], value = info$value[k],

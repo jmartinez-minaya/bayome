@@ -1,5 +1,5 @@
 # Posterior of linear combinations of the latent field, from INLA's Gaussian
-# approximation, without INLA::inla.posterior.sample().
+# approximation, without sampling.
 #
 # With `control.compute = list(config = TRUE)` INLA stores, for every
 # hyperparameter configuration c it integrates over, the Gaussian
@@ -13,14 +13,19 @@
 #   mean   W' mean_c
 #   var    w' Q_c^{-1} w = || L_c^{-1} P_c w ||^2,   P_c' L_c L_c' P_c = Q_c,
 # so one sparse Cholesky factorisation gives exact means, variances,
-# quantiles and P(a > 0). The selected inverse INLA stores (`Qinv`) is not
-# enough: it only holds the covariances on the sparsity pattern of the
-# factor, and pairs such as (mu_k, u_jk) are often outside it.
+# quantiles and tail probabilities. The selected inverse INLA stores (`Qinv`)
+# is not enough: it only holds the covariances on the sparsity pattern of
+# the factor, and pairs such as (mu_k, u_jk) are often outside it.
 #
-# Draws (needed only for the median over features) are
-#   x = mean_c + P_c' L_c^{-T} z,   z ~ N(0, I),
-# the same Gaussian INLA samples from, drawn with R's random number generator
-# (so set.seed() makes them reproducible).
+# Compositional reference (median comparison). Each coefficient is compared
+# with the mean of the central features: the share `.bm_central_share` (at
+# least two) of features whose posterior means are closest to the median of
+# the posterior means.
+# The difference delta_j = beta_j - mean(central betas) is again a linear
+# combination, so its posterior is exact, including the covariance between
+# feature j and the reference (j may be one of the central features). Like
+# the median, the reference is robust to features that change, and it needs
+# no draws, so tail probabilities (lfsr) are continuous and reproducible.
 #
 # Student-t correction for the "vb" residual variances (`df`, `W_scaled`).
 # The abundance part is fitted with each residual variance sigma_j^2 fixed at
@@ -37,9 +42,10 @@
 # whose scale is chosen so that the variance is the exact one (up to a term
 # in the covariance of the two parts of order 1 / nu). With V_a = V it is the
 # t with nu degrees of freedom; when the scaled part is negligible it is the
-# Gaussian. Draws inflate only the scaled part: its deviation from its mean
-# is multiplied by sqrt(nu / chi2_nu), one chi2 per feature and draw.
-# `df = Inf` (the default) leaves everything Gaussian.
+# Gaussian. `df = Inf` (the default) leaves everything Gaussian.
+
+# Share of features averaged into the compositional reference.
+.bm_central_share <- 0.2
 
 # Gaussian approximation(s) of the latent field of an INLA fit run with
 # config = TRUE.
@@ -133,11 +139,14 @@
   list(nu = nu, scale = scale, sd = sqrt(var_t))
 }
 
+
 # Posterior summaries of W' x: mean, sd, 95% interval, P(> 0) and lfsr.
 # Exact for the Gaussian approximation(s), mixed over configurations. With a
 # finite `df` (one per column of W), the part `W_scaled` of each combination
-# (default: all of it) gets the t correction described in the header.
-.bm_lincomb_summary <- function(g, W, df = Inf, W_scaled = NULL) {
+# (default: all of it) gets the t correction described in the header. With a
+# `threshold` t > 0 an effect only counts beyond t: lfsr = min(P(a <= t),
+# P(a >= -t)).
+.bm_lincomb_summary <- function(g, W, df = Inf, W_scaled = NULL, threshold = 0) {
   mo <- .bm_lincomb_moments(g, W)
   w <- g$weights
   M <- mo$mean
@@ -153,12 +162,14 @@
   }
   mean <- as.numeric(M %*% w)
   sd <- sqrt(pmax(as.numeric((S_var^2 + M^2) %*% w) - mean^2, 0))
-  p_pos <- as.numeric(.bm_pt(M / S, nu) %*% w)
-  p_pos <- pmin(pmax(p_pos, 0), 1)
+  p_above <- function(q) pmin(pmax(as.numeric(.bm_pt((M - q) / S, nu) %*% w), 0), 1)
+  p_pos <- p_above(0)
+  lfsr <- if (threshold > 0) pmin(1 - p_above(threshold), p_above(-threshold)) else
+    pmin(p_pos, 1 - p_pos)
   data.frame(coef = mean, stderr = sd,
              lower_95 = .bm_mixture_quantile(M, S, w, 0.025, nu),
              upper_95 = .bm_mixture_quantile(M, S, w, 0.975, nu),
-             prob_positive = p_pos, lfsr = pmin(p_pos, 1 - p_pos))
+             prob_positive = p_pos, lfsr = lfsr)
 }
 
 # Distribution function of the standard t with `nu` degrees of freedom, the
@@ -196,79 +207,38 @@
   (lo + hi) / 2
 }
 
-# n_draws joint posterior draws of W' x (m x n_draws). Each draw comes from
-# one configuration, chosen with probability equal to its weight. With a
-# finite `df` (one per column of W), the deviation of the part `W_scaled`
-# (default: all of W) from its mean is multiplied by sqrt(df / chi2_df), one
-# chi2 per combination and draw: the t correction described in the header.
-.bm_lincomb_draws <- function(g, W, n_draws, max_cells = 5e6, df = Inf,
-                              W_scaled = NULL) {
-  m <- ncol(W)
-  out <- matrix(NA_real_, m, n_draws)
-  from <- if (length(g$configs) == 1) rep(1L, n_draws) else
-    sample.int(length(g$configs), n_draws, replace = TRUE, prob = g$weights)
-  correct <- any(is.finite(df))
-  if (correct) {
-    df <- rep_len(df, m)
-    fin <- is.finite(df)
-    if (any(df[fin] <= 2)) {
-      stop("The t correction needs more than 2 degrees of freedom.", call. = FALSE)
-    }
-    if (is.null(W_scaled)) W_scaled <- W
-  }
-  block <- max(1, floor(max_cells / g$n))
-  for (c in unique(from)) {
-    cc <- g$configs[[c]]
-    mw <- as.numeric(Matrix::crossprod(W, cc$mean))
-    d <- which(from == c)
-    for (b in split(d, ceiling(seq_along(d) / block))) {
-      Z <- matrix(stats::rnorm(g$n * length(b)), g$n)
-      X <- Matrix::solve(cc$chol, Matrix::solve(cc$chol, Z, system = "Lt"),
-                         system = "Pt")
-      out[, b] <- as.matrix(Matrix::crossprod(W, X)) + mw
-      if (correct) {
-        # X holds deviations from the mean, so W_scaled' X is the deviation
-        # of the scaled part
-        dev_a <- as.matrix(Matrix::crossprod(W_scaled[, fin, drop = FALSE], X))
-        f <- sqrt(df[fin] / matrix(stats::rchisq(sum(fin) * length(b), df[fin]),
-                                   sum(fin)))
-        out[fin, b] <- out[fin, b] + dev_a * (f - 1)
-      }
-    }
-  }
-  out
-}
-
-# Summaries of the rows of a draws matrix.
-.bm_draws_summary <- function(m) {
-  data.frame(
-    coef = rowMeans(m), stderr = apply(m, 1, stats::sd),
-    lower_95 = apply(m, 1, stats::quantile, 0.025, names = FALSE),
-    upper_95 = apply(m, 1, stats::quantile, 0.975, names = FALSE))
-}
 
 # Results of one coefficient and model part from the linear combinations W
-# (one per feature). Without median comparison everything is exact. With
-# it (and at least three features), the median over features is taken on
-# joint draws: delta_j = beta_j - median_j(beta), and `prob_positive` and
-# `lfsr` (and, with subtract_median, all the summaries) refer to delta. With
-# a `threshold` t > 0 an effect only counts beyond t from the median:
-# lfsr = min(P(delta <= t), P(delta >= -t)). `df` and `W_scaled`: t
-# correction of the "vb" residual variances (see the header).
-.bm_coef_results <- function(g, W, compare, subtract_median, n_draws, threshold = 0,
-                             df = Inf, W_scaled = NULL) {
+# (one column per feature). Without median comparison these are the
+# summaries of W' x. With it (and at least three features), `prob_positive`
+# and `lfsr` (and, with subtract_median, all the summaries) refer to
+# delta_j = beta_j - mean(central betas), the compositional reference of
+# the header; `null_hypothesis` is the posterior mean of the reference. With
+# a `threshold` t > 0 an effect only counts beyond t from the reference.
+# `df` and `W_scaled`: t correction of the "vb" residual variances.
+.bm_coef_results <- function(g, W, compare, subtract_median, threshold = 0, df = Inf,
+                             W_scaled = NULL) {
   st <- .bm_lincomb_summary(g, W, df, W_scaled)
-  null_h <- 0
-  if (compare && ncol(W) >= 3) {
-    draws <- .bm_lincomb_draws(g, W, n_draws, df = df, W_scaled = W_scaled)
-    med <- apply(draws, 2, stats::median)
-    delta <- sweep(draws, 2, med, "-")
-    null_h <- mean(med)
-    if (subtract_median) st[, c("coef", "stderr", "lower_95", "upper_95")] <-
-      .bm_draws_summary(delta)
-    st$prob_positive <- rowMeans(delta > 0)
-    st$lfsr <- pmin(rowMeans(delta <= threshold), rowMeans(delta >= -threshold))
+  st$null_hypothesis <- 0
+  m <- ncol(W)
+  if (!compare || m < 3) return(st)
+  dist <- abs(rank(st$coef) - (m + 1) / 2)
+  # at least two features, so that no difference is identically zero
+  central <- order(dist)[seq_len(max(2, round(.bm_central_share * m)))]
+  # W - (mean of the central columns) in every column, kept sparse
+  avg <- Matrix::sparseMatrix(i = central, j = rep(1, length(central)),
+                              x = 1 / length(central), dims = c(m, 1))
+  ones <- Matrix::sparseMatrix(i = rep(1, m), j = seq_len(m), x = 1, dims = c(1, m))
+  centre <- function(A) A - (A %*% avg) %*% ones
+  dt <- .bm_lincomb_summary(g, centre(W), df,
+                            if (is.null(W_scaled)) NULL else centre(W_scaled),
+                            threshold = threshold)
+  if (subtract_median) {
+    st[, c("coef", "stderr", "lower_95", "upper_95")] <-
+      dt[, c("coef", "stderr", "lower_95", "upper_95")]
   }
-  st$null_hypothesis <- null_h
+  st$prob_positive <- dt$prob_positive
+  st$lfsr <- dt$lfsr
+  st$null_hypothesis <- mean(st$coef[central])
   st
 }

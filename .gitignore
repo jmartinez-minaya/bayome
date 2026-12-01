@@ -55,3 +55,4 @@ data-raw/*_info.txt
 vignettes/*.R
 inst/doc/
 benchmarks/out/
+methods/

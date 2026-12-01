@@ -106,13 +106,11 @@
 #'   the others appear to decrease. On by default for abundance, off for
 #'   prevalence (as in MaAsLin3); see Details.
 #' @param median_comparison_abundance_threshold,median_comparison_prevalence_threshold
-#'   Minimum distance from the median for an effect to count, on the
+#'   Minimum distance from the reference for an effect to count, on the
 #'   coefficient scale. With threshold `t`, `lfsr = min(P(delta <= t),
-#'   P(delta >= -t))` where `delta = coef - median`.
+#'   P(delta >= -t))` where `delta = coef - reference`.
 #' @param subtract_median If `TRUE`, `coef`, `stderr` and the credible
-#'   interval describe `coef - median` instead of the raw coefficient.
-#' @param n_draws Number of joint posterior draws used for the median
-#'   comparison.
+#'   interval describe `coef - reference` instead of the raw coefficient.
 #' @param save_models Keep the INLA fit in the result (`fits$joint`).
 #' @param cores Number of threads used by INLA.
 #' @param verbosity `"FINEST"`, `"DEBUG"` or `"INFO"` print progress (each
@@ -133,17 +131,20 @@
 #'   Extra columns: `lower_95`, `upper_95` (95% credible interval),
 #'   `prob_positive` (posterior probability that the effect is positive),
 #'   `lfsr` and `lfsr_joint` (local false sign rates) and `null_hypothesis`
-#'   (the posterior mean of the median used as reference; 0 when the
-#'   coefficient was compared with zero).
+#'   (the posterior mean of the reference; 0 when the coefficient was
+#'   compared with zero).
 #'
 #' @details
-#' **Median comparison.** For each coefficient (for example `diagnosisCD`)
-#' and joint posterior draw, the median across features is computed, and
-#' each feature's draw is compared with it: `delta = beta - median`. The
-#' posterior of `delta` therefore includes the uncertainty of the median,
-#' and the fact that each feature contributes to it. Coefficients present
-#' in fewer than three features are compared with zero. Draws are random:
-#' call `set.seed()` first for reproducible results.
+#' **Median comparison.** For each coefficient (for example `diagnosisCD`),
+#' each feature is compared with a robust reference, as MaAsLin3 does with
+#' the median across features: the mean of the central 20% of features
+#' (those whose posterior means are closest to the median). The difference
+#' `delta = beta - reference` is a linear combination of the latent field,
+#' so its posterior, including the uncertainty of the reference and its
+#' covariance with the feature, is computed exactly from INLA's Gaussian
+#' approximation, without sampling: the results are reproducible and the
+#' `lfsr` keeps its resolution for very small values. Coefficients present
+#' in fewer than three features are compared with zero.
 #'
 #' **Selection.** `qval_individual` is Benjamini-Hochberg on `2 * lfsr`,
 #' separately for each coefficient (for example `diagnosisCD`) and model
@@ -187,7 +188,6 @@ bayome <- function(input_data,
                    median_comparison_abundance_threshold = 0,
                    median_comparison_prevalence_threshold = 0,
                    subtract_median = FALSE,
-                   n_draws = 1000,
                    save_models = FALSE,
                    cores = 1,
                    verbosity = "FINEST",
@@ -315,7 +315,7 @@ bayome <- function(input_data,
                                 abundance = median_comparison_abundance),
                     threshold = c(prevalence = median_comparison_prevalence_threshold,
                                   abundance = median_comparison_abundance_threshold),
-                    subtract_median = subtract_median, n_draws = n_draws,
+                    subtract_median = subtract_median,
                     control = control),
       error = function(e) conditionMessage(e))
     if (is.character(jf)) {
@@ -364,7 +364,7 @@ bayome <- function(input_data,
         median_comparison_prevalence = median_comparison_prevalence,
         median_comparison_abundance_threshold = median_comparison_abundance_threshold,
         median_comparison_prevalence_threshold = median_comparison_prevalence_threshold,
-        subtract_median = subtract_median, n_draws = n_draws,
+        subtract_median = subtract_median,
         cores = cores, verbosity = verbosity
       )
     ),

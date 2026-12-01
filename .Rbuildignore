@@ -20,3 +20,4 @@
 ^benchmarks$
 ^\.lintr$
 ^methods$
+^vignettes/articles$
