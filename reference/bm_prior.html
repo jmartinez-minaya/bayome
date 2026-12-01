@@ -20,7 +20,12 @@ P(sd &amp;gt; u) = alpha. Fixed effects get Gaussian priors with mean 0."></head
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/bayome.html">Get started</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-examples" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Examples</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-examples"><li><h6 class="dropdown-header" data-toc-skip>Coming soon</h6></li>
+  </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
 <li class="nav-item"><a class="external-link nav-link" href="https://github.com/jmartinez-minaya/bayome/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
@@ -61,13 +66,16 @@ P(sd &amp;gt; u) = alpha. Fixed effects get Gaussian priors with mean 0."></head
 
 
 <dl><dt id="arg-random">random<a class="anchor" aria-label="anchor" href="#arg-random"></a></dt>
-<dd><p>PC prior for random-effect standard deviations, as
-<code>c(u, alpha)</code>.</p></dd>
+<dd><p>PC prior for the standard deviations of the formula's
+random effects and of the effects pooled across features (exposure
+deviations in model types <code>"III"</code> and <code>"IV"</code>, adjustment effects in
+types <code>"II"</code> to <code>"V"</code>), as <code>c(u, alpha)</code>.</p></dd>
 
 
 <dt id="arg-ordered">ordered<a class="anchor" aria-label="anchor" href="#arg-ordered"></a></dt>
 <dd><p>PC prior for the standard deviation of the <code>rw1</code> effect
-used for <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">ordered()</a></code> variables, as <code>c(u, alpha)</code>.</p></dd>
+that <code><a href="bm_inla_formula.html">bm_inla_formula()</a></code> uses for <code><a href="https://rdrr.io/r/base/factor.html" class="external-link">ordered()</a></code> variables, as
+<code>c(u, alpha)</code>.</p></dd>
 
 
 <dt id="arg-strata-log-prec">strata_log_prec<a class="anchor" aria-label="anchor" href="#arg-strata-log-prec"></a></dt>
@@ -77,31 +85,33 @@ intercept, which mimics conditioning on the strata.</p></dd>
 
 
 <dt id="arg-fixed-sd-prevalence">fixed_sd_prevalence<a class="anchor" aria-label="anchor" href="#arg-fixed-sd-prevalence"></a></dt>
-<dd><p>Prior standard deviation of the fixed effects
-(log-odds scale) in the prevalence model. The default, 2.5, is weakly
-informative for standardised covariates and keeps estimates finite under
-complete separation (for example a feature present in every case).</p></dd>
+<dd><p>Prior standard deviation, on the log-odds
+scale, of the common effects in the prevalence part and of each
+feature's prevalence deviation from them (<code>u^P</code>, never pooled). The
+default, 2.5, is weakly informative for standardised covariates and
+keeps estimates finite under complete separation (for example a feature
+present in every case).</p></dd>
 
 
 <dt id="arg-fixed-sd-abundance">fixed_sd_abundance<a class="anchor" aria-label="anchor" href="#arg-fixed-sd-abundance"></a></dt>
-<dd><p>Prior standard deviation of the fixed effects
-(log2 abundance scale) in the abundance model.</p></dd>
+<dd><p>Prior standard deviation of the common effects
+(log2 abundance scale) in the abundance part.</p></dd>
 
 
 <dt id="arg-adjustment-sd">adjustment_sd<a class="anchor" aria-label="anchor" href="#arg-adjustment-sd"></a></dt>
-<dd><p>Prior standard deviation of the effect of each
-adjustment covariate on each feature (the covariates that are not the
-<code>exposure</code> of <code><a href="bayome.html">bayome()</a></code> with <code>shrinkage = "joint"</code>), in both parts:
-log-odds for prevalence, log2 for abundance. These effects are not
-shared across features, so the prior is fixed; the default, 2.5, is
-weakly informative for standardised covariates.</p></dd>
+<dd><p>Prior standard deviation, in both parts (log-odds
+for prevalence, log2 for abundance), of the per-feature effects that
+are not pooled: adjustment effects in model types <code>"0"</code> and <code>"I"</code>, and
+abundance deviations of the exposure in types <code>"0"</code>, <code>"I"</code>, <code>"II"</code> and
+<code>"V"</code>. The default, 2.5, is weakly informative for standardised
+covariates.</p></dd>
 
 
 <dt id="arg-residual">residual<a class="anchor" aria-label="anchor" href="#arg-residual"></a></dt>
 <dd><p>Prior of the residual variances of the abundance part,
 one per feature, <code>sigma2_j ~ scaled-Inv-chi2(d0, s0^2)</code>, used by the
-<code>"vb"</code> updates (<code>shrinkage = "joint"</code>, and <code>"hierarchical"</code> with
-<code>hierarchical_variance = "vb"</code>):</p><ul><li><p><code>NULL</code> (default): <code>d0</code> and <code>s0^2</code> are estimated from all features by
+<code>"vb"</code> updates of model types <code>"I"</code> to <code>"V"</code> (type <code>"0"</code> gives each
+feature its own variance):</p><ul><li><p><code>NULL</code> (default): <code>d0</code> and <code>s0^2</code> are estimated from all features by
 the method of moments, as in limma (empirical Bayes). The variances
 are shrunk towards a common value as much as the features resemble
 each other.</p></li>
@@ -117,10 +127,9 @@ variance towards <code>s0_2</code>.</p></li>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>bm_prior</code>: a list with <code>hyper</code> (the <code>hyper</code>
-lists passed to INLA's <code>f()</code>), <code>fixed</code> (prior precisions of the
-fixed effects for the <code>prevalence</code> and <code>abundance</code> parts, and of the
-per-feature <code>adjustment</code> effects) and <code>residual</code> (<code>NULL</code> or
-<code>c(d0 = , s0_2 = )</code>).</p>
+lists passed to INLA's <code>f()</code>), <code>fixed</code> (prior precisions for the
+<code>prevalence</code> and <code>abundance</code> parts and for the unpooled per-feature
+effects, <code>adjustment</code>) and <code>residual</code> (<code>NULL</code> or <code>c(d0 = , s0_2 = )</code>).</p>
     </div>
 
     <div class="section level2">

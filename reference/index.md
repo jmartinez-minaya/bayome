@@ -25,11 +25,6 @@
 - [`bm_inla_formula()`](https://jmartinez-minaya.github.io/bayome/reference/bm_inla_formula.md)
   : Translate a parsed formula into an INLA model
 
-## Selection
-
-- [`bm_qvalue()`](https://jmartinez-minaya.github.io/bayome/reference/bm_qvalue.md)
-  : Bayesian q-values from local false sign rates
-
 ## Package
 
 - [`bayome-package`](https://jmartinez-minaya.github.io/bayome/reference/bayome-package.md)

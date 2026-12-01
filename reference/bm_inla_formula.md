@@ -46,5 +46,5 @@ meta <- data.frame(diagnosis = factor(c("CD", "UC", "nonIBD", "CD")),
 m <- bm_inla_formula(~ diagnosis + age + (1 | subject), meta)
 m$formula
 #> y ~ 1 + diagnosis + age + f(.bm_re_subject, model = "iid", hyper = .bm_hyper$random)
-#> <environment: 0x5da195ed3a58>
+#> <environment: 0x608507d70f68>
 ```

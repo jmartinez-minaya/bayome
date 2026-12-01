@@ -10,7 +10,7 @@ Project (HMP2 / IBDMDB). It shows how to
     q-values,
 4.  plot them,
 5.  look at the estimated link between prevalence and abundance,
-6.  change the selection rule and the priors.
+6.  choose another model type and change the priors.
 
 Fitting the model takes several minutes, so the vignette shows the call
 and then reads results saved by `data-raw/hmp2_example.R`, which runs
@@ -125,23 +125,25 @@ fit <- bayome(
 )
 ```
 
-The default model (`shrinkage = "joint"`) fits all species and both
-parts in one INLA model. For the exposure (`diagnosisUC` and
-`diagnosisCD`):
+bayome fits all species and both parts in one INLA model. With the
+default model type (`model_type = "IV"`), for the exposure
+(`diagnosisUC` and `diagnosisCD`):
 
 - **prevalence** (presence/absence, all samples): a logistic model, with
   each species estimated from its own data;
 - **abundance** (log2 relative abundance, samples where the species is
   present): a linear model whose species effects are linked to the
-  prevalence effects, `u_A = lambda * u_P + e`, and share a common
-  prior.
+  prevalence effects, `u_A = lambda * u_P + e`, with `e` shared across
+  species through a common prior.
 
-The adjustment covariates get one effect per species and part, with a
-fixed, weakly informative prior, so they add no hyperparameters. Here
-the model has six: `lambda` and the spread of `e` for CD and for UC, and
-the variance of the participant effect in each part. The residual
-variances, one per species, are estimated outside INLA by variational
-updates (`"vb"`).
+The effects of each adjustment covariate are also pooled across species,
+around a common effect, in each part separately. Here the model has
+twelve hyperparameters: `lambda` and the spread of `e` for CD and for
+UC, the spread of the adjustment effects for each of the three
+adjustment columns and part, and the variance of the participant effect
+in each part. The residual variances, one per species, are estimated
+outside INLA by variational updates (`"vb"`) with a common prior, as in
+limma.
 
 Continuous covariates (`age`, `reads`) are standardised, abundance
 effects are compared with their median across species (compositional
@@ -160,7 +162,7 @@ info <- read.delim(system.file("extdata", "HMP2_bayome_lambda.tsv",
                                package = "bayome"))
 ```
 
-The fit took 4.8 minutes on a laptop with 4 threads.
+The fit took 11.1 minutes on a laptop with 4 threads.
 
 ## The results table
 
@@ -170,24 +172,24 @@ There is one row per species, coefficient and model part:
 
 str(res)
 #> 'data.frame':    1510 obs. of  18 variables:
-#>  $ feature        : chr  "Alistipes_putredinis" "Clostridium_sp_1001270H_150608_G6" "Clostridium_sp_AF20_17LB" "Clostridium_sp_1001270H_150608_G6" ...
-#>  $ metadata       : chr  "diagnosis" "diagnosis" "diagnosis" "diagnosis" ...
-#>  $ value          : chr  "UC" "UC" "UC" "UC" ...
-#>  $ name           : chr  "diagnosisUC" "diagnosisUC" "diagnosisUC" "diagnosisUC" ...
-#>  $ coef           : num  -3.09 -6.02 1.04 -1.4 -2.42 ...
-#>  $ stderr         : num  0.902 1.127 0.278 0.355 0.83 ...
-#>  $ lower_95       : num  -4.857 -8.407 0.466 -2.143 -4.097 ...
-#>  $ upper_95       : num  -1.398 -3.804 1.572 -0.742 -0.854 ...
-#>  $ prob_positive  : num  0 0 1 0 0 0 0 0 1 0 ...
+#>  $ feature        : chr  "Escherichia_coli" "Flavonifractor_plautii" "Lachnospira_pectinoschiza" "Enterocloster_bolteae" ...
+#>  $ metadata       : chr  "antibiotics" "antibiotics" "antibiotics" "antibiotics" ...
+#>  $ value          : chr  "Yes" "Yes" "Yes" "Yes" ...
+#>  $ name           : chr  "antibioticsYes" "antibioticsYes" "antibioticsYes" "antibioticsYes" ...
+#>  $ coef           : num  1.49 0.58 -1.29 1.18 1.07 ...
+#>  $ stderr         : num  0.324 0.198 0.362 0.264 0.309 ...
+#>  $ lower_95       : num  0.857 0.193 -2.003 0.663 0.464 ...
+#>  $ upper_95       : num  2.128 0.968 -0.584 1.697 1.676 ...
+#>  $ prob_positive  : num  1 1 0 1 1 1 1 1 1 1 ...
 #>  $ lfsr           : num  0 0 0 0 0 0 0 0 0 0 ...
 #>  $ qval_individual: num  0 0 0 0 0 0 0 0 0 0 ...
 #>  $ lfsr_joint     : num  0 0 0 0 0 0 0 0 0 0 ...
 #>  $ qval_joint     : num  0 0 0 0 0 0 0 0 0 0 ...
-#>  $ null_hypothesis: num  0 0 0.158 0.158 0 ...
+#>  $ null_hypothesis: num  -0.106 -0.106 -0.106 -0.106 -0.106 ...
 #>  $ error          : chr  NA NA NA NA ...
-#>  $ model          : chr  "prevalence" "prevalence" "abundance" "abundance" ...
+#>  $ model          : chr  "abundance" "abundance" "abundance" "abundance" ...
 #>  $ N              : int  1527 1527 1527 1527 1527 1527 1527 1527 1527 1527 ...
-#>  $ N_not_zero     : int  873 141 654 141 536 1119 12 12 312 1374 ...
+#>  $ N_not_zero     : int  707 1224 500 866 333 843 769 409 434 1224 ...
 ```
 
 `coef` is the posterior mean, `lower_95` and `upper_95` the 95% credible
@@ -205,30 +207,42 @@ sig <- res[!is.na(res$qval_individual) & res$qval_individual <= 0.1 &
 table(sig$name, sig$model)
 #>                 
 #>                  abundance prevalence
-#>   age                    7          6
-#>   antibioticsYes        22         38
-#>   diagnosisCD            3          4
-#>   diagnosisUC            3         10
-#>   reads                 25        113
+#>   antibioticsYes         9         35
+#>   reads                 12        139
 ```
 
-The strongest associations with Crohn’s disease (`diagnosisCD`) in
-abundance:
+The species with the strongest evidence of an association with Crohn’s
+disease (`diagnosisCD`) in abundance, selected or not:
 
 ``` r
 
-cd_abun <- sig[sig$name == "diagnosisCD" & sig$model == "abundance", ]
-cd_abun <- cd_abun[order(cd_abun$qval_individual), ]
+cd_abun <- res[res$name == "diagnosisCD" & res$model == "abundance" &
+                 is.na(res$error), ]
+cd_abun <- cd_abun[order(cd_abun$lfsr), ]
 head(cd_abun[, c("feature", "coef", "lower_95", "upper_95", "lfsr",
                  "qval_individual", "N_not_zero")], 10)
-#>                            feature      coef   lower_95   upper_95  lfsr
-#> 8                  GGB1680_SGB2312 -1.451833 -2.3479113 -0.4764332 0.000
-#> 9   Enterocloster_clostridioformis  1.057678  0.5492628  1.5420425 0.000
-#> 171          Enterocloster_bolteae  1.031847  0.5561010  1.4770612 0.001
+#>                            feature       coef    lower_95    upper_95  lfsr
+#> 256          Enterocloster_bolteae  0.7808238  0.28273621 1.278911295 0.001
+#> 517 Enterocloster_clostridioformis  0.7839185  0.23280145 1.335035538 0.008
+#> 516           Bacteroides_fragilis  0.6414726  0.13328869 1.149656596 0.009
+#> 519        Clostridium_sp_AM49_4BH -0.5276149 -1.06052476 0.005294875 0.012
+#> 518          Clostridium_symbiosum  0.6333938  0.11300358 1.153783958 0.013
+#> 528               Escherichia_coli  0.5607446  0.06632585 1.055163411 0.019
+#> 531            Ruminococcus_gnavus  0.5655584  0.06429247 1.066824245 0.020
+#> 532    Eisenbergiella_massiliensis  0.5571887  0.03115734 1.083220029 0.025
+#> 529         Flavonifractor_plautii  0.5335029  0.03757897 1.029426927 0.026
+#> 530          Phocaeicola_coprocola  0.7423226  0.05009376 1.434551492 0.027
 #>     qval_individual N_not_zero
-#> 8        0.00000000         12
-#> 9        0.00000000        312
-#> 171      0.09866667        866
+#> 256          0.2960        866
+#> 517          0.7696        312
+#> 516          0.7696        787
+#> 519          0.7696        344
+#> 518          0.7696        539
+#> 528          0.7992        707
+#> 531          0.7992        767
+#> 532          0.7992        417
+#> 529          0.7992       1224
+#> 530          0.7992        101
 ```
 
 Abundance effects are on the log2 scale: a `coef` of −2 means that, when
@@ -291,13 +305,14 @@ the abundance effects follow the prevalence effects across species. With
 `lambda` near 0 the two parts are unrelated and the abundance part
 reduces to a hierarchical model; with `lambda > 0`, species that become
 less frequent also tend to become less abundant when present.
+`fit$lambda` is `NULL` for the model types without the link.
 
 ``` r
 
 info[, c("name", "lambda")]
 #>          name    lambda
-#> 1 diagnosisUC 0.2785170
-#> 2 diagnosisCD 0.2908058
+#> 1 diagnosisUC 0.2860644
+#> 2 diagnosisCD 0.3071781
 ```
 
 [`bm_plot_link()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
@@ -316,32 +331,43 @@ For a species with few non-zero samples, the abundance effect borrows
 from its prevalence effect through `lambda`, instead of being shrunk
 towards zero.
 
-## Choosing a selection rule
+## Other model types
 
-`selection` sets how the posterior probabilities become q-values,
-separately for each coefficient:
+`model_type` sets how much information is shared across species. The
+default, `"IV"`, is the best at finding which species change, but
+pooling the exposure shrinks the abundance effects towards their common
+value. For effect sizes, fit the model without that pooling as well, for
+example type `"0"` (MaAsLin3’s model, fitted the Bayesian way) or `"II"`
+(adjustment effects pooled):
 
-- `"bh_lfsr"` (default): Benjamini–Hochberg on 2·lfsr;
-- `"rope"`: posterior probability that the effect is practically null,
-  P(\|effect\| ≤ `rope_delta`), with `rope_delta = 0.5` by default;
-- `"lfsr"`: running mean of the sorted lfsr.
+``` r
 
-The rule only changes the q-values, not the posteriors, so it can be
-compared on the saved `lfsr`. For `diagnosisCD` in abundance:
+fit0 <- bayome(taxa, meta, output = NULL, formula = form,
+               exposure = "diagnosis", model_type = "0")
+```
+
+Species selected by type `"IV"` but not by type `"0"` are those whose
+evidence relies on the information shared through `lambda`. With strong
+confounders that have large effects on a few species, type `"I"` (no
+pooling of the adjustment effects) adjusts each species fully. See
+[`?bayome`](https://jmartinez-minaya.github.io/bayome/reference/bayome.md)
+for all the types.
+
+## Selecting associations
+
+`qval_individual` is Benjamini–Hochberg on 2·lfsr, separately for each
+coefficient and model part. For species without an effect the lfsr
+behaves like a one-sided p-value, so 2·lfsr can be used as a p-value;
+this rule controlled the false discovery rate in simulations. For
+`diagnosisCD` in abundance:
 
 ``` r
 
 d <- res[res$name == "diagnosisCD" & res$model == "abundance" &
            is.na(res$error), ]
-c(bh_lfsr = sum(p.adjust(pmin(2 * d$lfsr, 1), "BH") <= 0.1),
-  lfsr = sum(bm_qvalue(d$lfsr) <= 0.1))
-#> bh_lfsr    lfsr 
-#>       3      63
+all.equal(d$qval_individual, p.adjust(pmin(2 * d$lfsr, 1), "BH"))
+#> [1] TRUE
 ```
-
-The running-mean rule selects more: for species without an effect the
-lfsr behaves like a one-sided p-value, so averaging lfsr values lets
-more of them through. The default controls the false discovery rate.
 
 ## Priors
 
@@ -404,7 +430,7 @@ sessionInfo()
 #> [13] lattice_0.23-1     ggplot2_4.0.4      R6_2.6.1           labeling_0.4.3    
 #> [17] patchwork_1.3.2    generics_0.1.4     knitr_1.52         rbibutils_2.4.1   
 #> [21] tibble_3.3.1       desc_1.4.3         bslib_0.12.0       pillar_1.11.1     
-#> [25] RColorBrewer_1.1-3 rlang_1.3.0        cachem_1.1.0       xfun_0.62         
+#> [25] RColorBrewer_1.1-3 rlang_1.3.0        cachem_1.1.0       xfun_0.63         
 #> [29] fs_2.1.0           sass_0.5.0         S7_1.0.0           otel_0.3.0        
 #> [33] cli_3.6.6          withr_3.0.3        pkgdown_2.2.1      magrittr_2.0.5    
 #> [37] Rdpack_2.6.6       digest_0.6.39      grid_4.6.2         lifecycle_1.0.5   

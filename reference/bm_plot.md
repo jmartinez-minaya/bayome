@@ -39,8 +39,8 @@ bm_plot_association(x, feature, variable, data = x$data, metadata = x$metadata)
 
   Coefficients (values of the `name` column, such as `"diagnosisCD"`)
   for the coefficient plot. Default: the coefficients of the `exposure`
-  for a joint fit; otherwise the two with the smallest mean log q-value
-  among the top features.
+  for a fit; for a results table, the two with the smallest mean log
+  q-value among the top features.
 
 - heatmap_names:
 
