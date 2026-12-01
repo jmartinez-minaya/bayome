@@ -5,8 +5,13 @@ template:
 
 navbar:
   structure:
-    left: [intro, reference, articles]
+    left: [intro, examples, reference, news]
     right: [search, github]
+  components:
+    examples:
+      text: Examples
+      menu:
+        - text: Coming soon
 
 reference:
   - title: Fitting models
@@ -21,9 +26,6 @@ reference:
       - bm_parse_formula
       - bm_compose_formula
       - bm_inla_formula
-  - title: Selection
-    contents:
-      - bm_qvalue
   - title: Package
     contents:
       - bayome-package
