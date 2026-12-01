@@ -22,7 +22,7 @@ function name. Bayesian settings are optional extras."></head><body>
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/bayome.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-examples" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Examples</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-examples"><li><h6 class="dropdown-header" data-toc-skip>Coming soon</h6></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-examples"><li><a class="dropdown-item" href="../articles/hmp2.html">HMP2: inflammatory bowel disease</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -80,7 +80,6 @@ function name. Bayesian settings are optional extras.</p>
 <span>  median_comparison_abundance_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  median_comparison_prevalence_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  subtract_median <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  n_draws <span class="op">=</span> <span class="fl">1000</span>,</span>
 <span>  save_models <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cores <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  verbosity <span class="op">=</span> <span class="st">"FINEST"</span>,</span>
@@ -224,18 +223,13 @@ prevalence (as in MaAsLin3); see Details.</p></dd>
 
 
 <dt id="arg-median-comparison-abundance-threshold-median-comparison-prevalence-threshold">median_comparison_abundance_threshold, median_comparison_prevalence_threshold<a class="anchor" aria-label="anchor" href="#arg-median-comparison-abundance-threshold-median-comparison-prevalence-threshold"></a></dt>
-<dd><p>Minimum distance from the median for an effect to count, on the
-coefficient scale. With threshold <code>t</code>, <code>lfsr = min(P(delta &lt;= t), P(delta &gt;= -t))</code> where <code>delta = coef - median</code>.</p></dd>
+<dd><p>Minimum distance from the reference for an effect to count, on the
+coefficient scale. With threshold <code>t</code>, <code>lfsr = min(P(delta &lt;= t), P(delta &gt;= -t))</code> where <code>delta = coef - reference</code>.</p></dd>
 
 
 <dt id="arg-subtract-median">subtract_median<a class="anchor" aria-label="anchor" href="#arg-subtract-median"></a></dt>
 <dd><p>If <code>TRUE</code>, <code>coef</code>, <code>stderr</code> and the credible
-interval describe <code>coef - median</code> instead of the raw coefficient.</p></dd>
-
-
-<dt id="arg-n-draws">n_draws<a class="anchor" aria-label="anchor" href="#arg-n-draws"></a></dt>
-<dd><p>Number of joint posterior draws used for the median
-comparison.</p></dd>
+interval describe <code>coef - reference</code> instead of the raw coefficient.</p></dd>
 
 
 <dt id="arg-save-models">save_models<a class="anchor" aria-label="anchor" href="#arg-save-models"></a></dt>
@@ -271,8 +265,8 @@ MaAsLin3 (<code>feature</code>, <code>metadata</code>, <code>value</code>, <code
 Extra columns: <code>lower_95</code>, <code>upper_95</code> (95% credible interval),
 <code>prob_positive</code> (posterior probability that the effect is positive),
 <code>lfsr</code> and <code>lfsr_joint</code> (local false sign rates) and <code>null_hypothesis</code>
-(the posterior mean of the median used as reference; 0 when the
-coefficient was compared with zero).</p>
+(the posterior mean of the reference; 0 when the coefficient was
+compared with zero).</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -286,13 +280,16 @@ distinguishes the <code>exposure</code> (the variable of interest) from the
 adjustment covariates (all the others), and <code>model_type</code> sets how much
 information is shared across features and between the two parts.</p>
 <p>As in MaAsLin3, the pipeline is normalise, filter, transform, then fit.</p>
-<p><strong>Median comparison.</strong> For each coefficient (for example <code>diagnosisCD</code>)
-and joint posterior draw, the median across features is computed, and
-each feature's draw is compared with it: <code>delta = beta - median</code>. The
-posterior of <code>delta</code> therefore includes the uncertainty of the median,
-and the fact that each feature contributes to it. Coefficients present
-in fewer than three features are compared with zero. Draws are random:
-call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> first for reproducible results.</p>
+<p><strong>Median comparison.</strong> For each coefficient (for example <code>diagnosisCD</code>),
+each feature is compared with a robust reference, as MaAsLin3 does with
+the median across features: the mean of the central 20% of features
+(those whose posterior means are closest to the median). The difference
+<code>delta = beta - reference</code> is a linear combination of the latent field,
+so its posterior, including the uncertainty of the reference and its
+covariance with the feature, is computed exactly from INLA's Gaussian
+approximation, without sampling: the results are reproducible and the
+<code>lfsr</code> keeps its resolution for very small values. Coefficients present
+in fewer than three features are compared with zero.</p>
 <p><strong>Selection.</strong> <code>qval_individual</code> is Benjamini-Hochberg on <code>2 * lfsr</code>,
 separately for each coefficient (for example <code>diagnosisCD</code>) and model
 part, so that covariates with many associations do not lend discoveries

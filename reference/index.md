@@ -8,6 +8,12 @@
 - [`bm_prior()`](https://jmartinez-minaya.github.io/bayome/reference/bm_prior.md)
   : Priors for bayome models
 
+## Comparing models
+
+- [`bm_criteria()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+  [`bm_compare()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+  : Model comparison criteria
+
 ## Plots
 
 - [`bm_plot_summary()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)

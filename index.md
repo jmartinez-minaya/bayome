@@ -76,7 +76,9 @@ bm_plot_association(fit, "Faecalibacterium_prausnitzii", "diagnosis")  # the dat
 ```
 
 The vignette (“Getting started with bayome”) runs the whole workflow on
-the HMP2 inflammatory bowel disease data included in the package.
+a small simulated study, where the true associations are known. The
+website also has an example with the HMP2 inflammatory bowel disease
+data included in the package.
 
 ## The model
 
@@ -179,23 +181,26 @@ Priors are set with
 ### Compositional correction
 
 With relative abundances (TSS), when some features truly increase, all
-the others appear to decrease. Each abundance coefficient is therefore
-compared with the **median of that coefficient across features** instead
-of with zero (`median_comparison_abundance = TRUE`, the default).
+the others appear to decrease. MaAsLin3 therefore compares each
+abundance coefficient with its **median across features** instead of
+with zero (`median_comparison_abundance = TRUE`, the default).
 
-bayome does this on joint posterior draws. For each coefficient and draw
-*s*:
+bayome uses a robust reference of the same kind: for each coefficient,
+the **mean of the central 20% of features**, those whose posterior means
+are closest to the median. The difference
 
-- *m*^((s)) = median over features *j* of β_(j)^((s))
-- δ_(j)^((s)) = β_(j)^((s)) − *m*^((s))
+δ_(j) = β_(j) − mean of β over the central features
 
-`lfsr`, `prob_positive` and the q-values then refer to δ, whose
-posterior includes the uncertainty of the median. `coef` keeps the raw
-coefficient unless `subtract_median = TRUE`. `null_hypothesis` reports
-the median used. All other summaries are computed exactly from INLA’s
-Gaussian approximation, without draws. Draws are random: call
-[`set.seed()`](https://rdrr.io/r/base/Random.html) first for
-reproducible results.
+is a linear combination of the latent field, so its posterior, including
+the uncertainty of the reference and its covariance with feature *j*, is
+computed exactly from INLA’s Gaussian approximation, without sampling.
+Results are reproducible, and very small `lfsr` values keep their
+resolution (a draw-based median cannot go below 1 / number of draws,
+which matters for Benjamini–Hochberg with many features).
+
+`lfsr`, `prob_positive` and the q-values refer to δ. `coef` keeps the
+raw coefficient unless `subtract_median = TRUE`. `null_hypothesis`
+reports the reference used.
 
 ## Formula notation
 
@@ -265,6 +270,27 @@ are associated with this coefficient”. MaAsLin3 corrects all
 coefficients together; then a covariate with many associations (such as
 sequencing depth) lets null features of the exposure through.
 
+### Comparing models
+
+[`bm_criteria()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+gives DIC, WAIC and LCPO (minus the mean leave-one-out log predictive
+density; smaller is better for all three) for each part, plus INLA’s log
+marginal likelihood, for a fit saved with `save_models = TRUE`;
+[`bm_compare()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+puts several fits side by side. They are computed after the fit and
+match INLA’s own values.
+
+``` r
+
+fit0 <- bayome(counts, meta, formula = ~ diagnosis + age, model_type = "0",
+               save_models = TRUE)
+fit4 <- bayome(counts, meta, formula = ~ diagnosis + age, save_models = TRUE)
+bm_compare("0" = fit0, IV = fit4)
+```
+
+They measure how well each model predicts the data, not how well it
+finds associations, and treat the residual variances as known.
+
 ## Main arguments
 
 Data and model: `input_data`, `input_metadata`, `output`, `formula`,
@@ -289,8 +315,6 @@ Bayesian settings:
   variances (default `TRUE`).
 - `int_strategy`: how INLA integrates over the hyperparameters (`"auto"`
   means empirical Bayes, `"eb"`).
-- `n_draws`: joint posterior draws for the median comparison (default
-  1000).
 
 Median comparison: `median_comparison_abundance`,
 `median_comparison_prevalence`, `median_comparison_abundance_threshold`,
@@ -305,7 +329,8 @@ Familiar interface and formula translation to INLA
 
 Two-part hurdle model in a single INLA fit
 
-Compositional correction: median comparison on posterior draws
+Compositional correction: comparison with a robust reference (mean of
+the central features), exact without sampling
 
 Information sharing across features, with per-feature residual variances
 estimated by `"vb"`

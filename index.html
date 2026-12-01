@@ -34,7 +34,7 @@
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-examples" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Examples</button>
   <ul class="dropdown-menu" aria-labelledby="dropdown-examples">
-<li><h6 class="dropdown-header" data-toc-skip>Coming soon</h6></li>
+<li><a class="dropdown-item" href="articles/hmp2.html">HMP2: inflammatory bowel disease</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
@@ -104,7 +104,7 @@
 <span><span class="fu"><a href="reference/bm_plot.html">bm_plot_effects</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"diagnosisCD"</span><span class="op">)</span>               <span class="co"># effects with credible intervals</span></span>
 <span><span class="fu"><a href="reference/bm_plot.html">bm_plot_link</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"diagnosisCD"</span><span class="op">)</span>                  <span class="co"># prevalence vs abundance effects</span></span>
 <span><span class="fu"><a href="reference/bm_plot.html">bm_plot_association</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"Faecalibacterium_prausnitzii"</span>, <span class="st">"diagnosis"</span><span class="op">)</span>  <span class="co"># the data</span></span></code></pre></div>
-<p>The vignette (“Getting started with bayome”) runs the whole workflow on the HMP2 inflammatory bowel disease data included in the package.</p>
+<p>The vignette (“Getting started with bayome”) runs the whole workflow on a small simulated study, where the true associations are known. The website also has an example with the HMP2 inflammatory bowel disease data included in the package.</p>
 </div>
 <div class="section level2">
 <h2 id="the-model">The model<a class="anchor" aria-label="anchor" href="#the-model"></a>
@@ -283,16 +283,11 @@
 <div class="section level3">
 <h3 id="compositional-correction">Compositional correction<a class="anchor" aria-label="anchor" href="#compositional-correction"></a>
 </h3>
-<p>With relative abundances (TSS), when some features truly increase, all the others appear to decrease. Each abundance coefficient is therefore compared with the <strong>median of that coefficient across features</strong> instead of with zero (<code>median_comparison_abundance = TRUE</code>, the default).</p>
-<p>bayome does this on joint posterior draws. For each coefficient and draw <em>s</em>:</p>
-<ul>
-<li>
-<em>m</em><sup>(s)</sup> = median over features <em>j</em> of β<sub>j</sub><sup>(s)</sup>
-</li>
-<li>δ<sub>j</sub><sup>(s)</sup> = β<sub>j</sub><sup>(s)</sup> − <em>m</em><sup>(s)</sup>
-</li>
-</ul>
-<p><code>lfsr</code>, <code>prob_positive</code> and the q-values then refer to δ, whose posterior includes the uncertainty of the median. <code>coef</code> keeps the raw coefficient unless <code>subtract_median = TRUE</code>. <code>null_hypothesis</code> reports the median used. All other summaries are computed exactly from INLA’s Gaussian approximation, without draws. Draws are random: call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> first for reproducible results.</p>
+<p>With relative abundances (TSS), when some features truly increase, all the others appear to decrease. MaAsLin3 therefore compares each abundance coefficient with its <strong>median across features</strong> instead of with zero (<code>median_comparison_abundance = TRUE</code>, the default).</p>
+<p>bayome uses a robust reference of the same kind: for each coefficient, the <strong>mean of the central 20% of features</strong>, those whose posterior means are closest to the median. The difference</p>
+<p>δ<sub>j</sub> = β<sub>j</sub> − mean of β over the central features</p>
+<p>is a linear combination of the latent field, so its posterior, including the uncertainty of the reference and its covariance with feature <em>j</em>, is computed exactly from INLA’s Gaussian approximation, without sampling. Results are reproducible, and very small <code>lfsr</code> values keep their resolution (a draw-based median cannot go below 1 / number of draws, which matters for Benjamini–Hochberg with many features).</p>
+<p><code>lfsr</code>, <code>prob_positive</code> and the q-values refer to δ. <code>coef</code> keeps the raw coefficient unless <code>subtract_median = TRUE</code>. <code>null_hypothesis</code> reports the reference used.</p>
 </div>
 </div>
 <div class="section level2">
@@ -441,6 +436,17 @@
 <p>The lfsr is a sign-error probability. With continuous priors the posterior puts no mass on “no effect”, so for null features it behaves like a one-sided p-value. bayome therefore applies Benjamini–Hochberg to 2·lfsr, which controlled the false discovery rate in simulations. The joint q-value follows MaAsLin3: <code>pbeta(min(p), 1, 2)</code> over the two parts, then BH.</p>
 <p>The correction is applied <strong>separately for each coefficient</strong> (for example <code>diagnosisCD</code>): the multiple-testing family is “which features are associated with this coefficient”. MaAsLin3 corrects all coefficients together; then a covariate with many associations (such as sequencing depth) lets null features of the exposure through.</p>
 </div>
+<div class="section level3">
+<h3 id="comparing-models">Comparing models<a class="anchor" aria-label="anchor" href="#comparing-models"></a>
+</h3>
+<p><code><a href="reference/bm_criteria.html">bm_criteria()</a></code> gives DIC, WAIC and LCPO (minus the mean leave-one-out log predictive density; smaller is better for all three) for each part, plus INLA’s log marginal likelihood, for a fit saved with <code>save_models = TRUE</code>; <code><a href="reference/bm_criteria.html">bm_compare()</a></code> puts several fits side by side. They are computed after the fit and match INLA’s own values.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit0</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, formula <span class="op">=</span> <span class="op">~</span> <span class="va">diagnosis</span> <span class="op">+</span> <span class="va">age</span>, model_type <span class="op">=</span> <span class="st">"0"</span>,</span>
+<span>               save_models <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">fit4</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, formula <span class="op">=</span> <span class="op">~</span> <span class="va">diagnosis</span> <span class="op">+</span> <span class="va">age</span>, save_models <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/bm_criteria.html">bm_compare</a></span><span class="op">(</span><span class="st">"0"</span> <span class="op">=</span> <span class="va">fit0</span>, IV <span class="op">=</span> <span class="va">fit4</span><span class="op">)</span></span></code></pre></div>
+<p>They measure how well each model predicts the data, not how well it finds associations, and treat the residual variances as known.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="main-arguments">Main arguments<a class="anchor" aria-label="anchor" href="#main-arguments"></a>
@@ -460,8 +466,6 @@
 <code>residual_t</code>: Student-t correction for the uncertainty of the residual variances (default <code>TRUE</code>).</li>
 <li>
 <code>int_strategy</code>: how INLA integrates over the hyperparameters (<code>"auto"</code> means empirical Bayes, <code>"eb"</code>).</li>
-<li>
-<code>n_draws</code>: joint posterior draws for the median comparison (default 1000).</li>
 </ul>
 <p>Median comparison: <code>median_comparison_abundance</code>, <code>median_comparison_prevalence</code>, <code>median_comparison_abundance_threshold</code>, <code>median_comparison_prevalence_threshold</code> and <code>subtract_median</code>.</p>
 <p>Other MaAsLin3 arguments, such as <code>evaluate_only</code>, plotting or <code>augment</code>, are accepted but ignored, with a warning.</p>
@@ -472,7 +476,7 @@
 <ul class="task-list">
 <li><label><input type="checkbox" checked>Familiar interface and formula translation to INLA</label></li>
 <li><label><input type="checkbox" checked>Two-part hurdle model in a single INLA fit</label></li>
-<li><label><input type="checkbox" checked>Compositional correction: median comparison on posterior draws</label></li>
+<li><label><input type="checkbox" checked>Compositional correction: comparison with a robust reference (mean of the central features), exact without sampling</label></li>
 <li><label><input type="checkbox" checked>Information sharing across features, with per-feature residual variances estimated by <code>"vb"</code></label></li>
 <li><label><input type="checkbox" checked>Joint prevalence–abundance model with an estimated link λ</label></li>
 <li><label><input type="checkbox" checked>Nested model types, evaluated against MaAsLin3 in simulations</label></li>

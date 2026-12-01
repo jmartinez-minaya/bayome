@@ -1,6 +1,6 @@
 # Changelog
 
-## bayome (development version)
+## bayome 0.0.0.9000
 
 ### Models
 
@@ -13,10 +13,26 @@
   for ablation studies.
 - Residual variances are estimated by variational updates (`"vb"`), with
   a Student-t correction for their uncertainty (`residual_t = TRUE`).
-- Abundance effects are compared with their median over features
-  (compositional correction), on joint posterior draws.
+- Abundance effects are compared with a robust reference, the mean of
+  the central 20% of features (compositional correction, as MaAsLin3’s
+  median comparison). It is computed exactly from INLA’s Gaussian
+  approximation, without sampling, so results are reproducible and small
+  `lfsr` values keep their resolution. This replaces the median over
+  posterior draws and the `n_draws` argument.
 - Associations are selected by Benjamini-Hochberg on `2 * lfsr`,
   separately for each coefficient and model part.
+
+### Model comparison
+
+- [`bm_criteria()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+  computes DIC, WAIC and LCPO (leave-one-out, from the CPO) for each
+  model part, and INLA’s log marginal likelihood, from a fit saved with
+  `save_models = TRUE`. They are computed after the fit from the
+  posterior of the linear predictor, so they add no fitting time, and
+  match INLA’s own values.
+- [`bm_compare()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+  puts several fits (for example the model types) side by side, on the
+  features that all of them have in each part.
 
 ### Interface
 

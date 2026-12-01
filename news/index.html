@@ -18,7 +18,7 @@
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/bayome.html">Get started</a></li>
 <li class="nav-item dropdown">
   <button class="nav-link dropdown-toggle" type="button" id="dropdown-examples" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Examples</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-examples"><li><h6 class="dropdown-header" data-toc-skip>Coming soon</h6></li>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-examples"><li><a class="dropdown-item" href="../articles/hmp2.html">HMP2: inflammatory bowel disease</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -38,22 +38,29 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="bayome-development-version">bayome (development version)<a class="anchor" aria-label="anchor" href="#bayome-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.0.0.9000" id="bayome-0009000">bayome 0.0.0.9000<a class="anchor" aria-label="anchor" href="#bayome-0009000"></a></h2>
 <div class="section level3">
-<h3 id="models-development-version">Models<a class="anchor" aria-label="anchor" href="#models-development-version"></a></h3>
+<h3 id="models-0-0-0-9000">Models<a class="anchor" aria-label="anchor" href="#models-0-0-0-9000"></a></h3>
 <ul><li>All features and both parts (prevalence and abundance) are fitted in one INLA model. <code>model_type</code> chooses how much information is shared: types <code>"0"</code> to <code>"IV"</code> are nested (<code>"0"</code> is MaAsLin3’s model fitted the Bayesian way; <code>"IV"</code>, the default, adds moderated residual variances, pooled adjustment effects, pooled exposure effects and the prevalence-abundance link <code>lambda</code>). Types <code>"III"</code> and <code>"V"</code> are kept for ablation studies.</li>
 <li>Residual variances are estimated by variational updates (<code>"vb"</code>), with a Student-t correction for their uncertainty (<code>residual_t = TRUE</code>).</li>
-<li>Abundance effects are compared with their median over features (compositional correction), on joint posterior draws.</li>
+<li>Abundance effects are compared with a robust reference, the mean of the central 20% of features (compositional correction, as MaAsLin3’s median comparison). It is computed exactly from INLA’s Gaussian approximation, without sampling, so results are reproducible and small <code>lfsr</code> values keep their resolution. This replaces the median over posterior draws and the <code>n_draws</code> argument.</li>
 <li>Associations are selected by Benjamini-Hochberg on <code>2 * lfsr</code>, separately for each coefficient and model part.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="interface-development-version">Interface<a class="anchor" aria-label="anchor" href="#interface-development-version"></a></h3>
+<h3 id="model-comparison-0-0-0-9000">Model comparison<a class="anchor" aria-label="anchor" href="#model-comparison-0-0-0-9000"></a></h3>
+<ul><li>
+<code><a href="../reference/bm_criteria.html">bm_criteria()</a></code> computes DIC, WAIC and LCPO (leave-one-out, from the CPO) for each model part, and INLA’s log marginal likelihood, from a fit saved with <code>save_models = TRUE</code>. They are computed after the fit from the posterior of the linear predictor, so they add no fitting time, and match INLA’s own values.</li>
+<li>
+<code><a href="../reference/bm_criteria.html">bm_compare()</a></code> puts several fits (for example the model types) side by side, on the features that all of them have in each part.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="interface-0-0-0-9000">Interface<a class="anchor" aria-label="anchor" href="#interface-0-0-0-9000"></a></h3>
 <ul><li>Arguments, formulas and output columns follow MaAsLin3.</li>
 <li>Plots: <code><a href="../reference/bm_plot.html">bm_plot_summary()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_effects()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_link()</a></code> and <code><a href="../reference/bm_plot.html">bm_plot_association()</a></code>.</li>
 <li>Vignette with the HMP2 example data.</li>
 </ul></div>
 <div class="section level3">
-<h3 id="removed-development-version">Removed<a class="anchor" aria-label="anchor" href="#removed-development-version"></a></h3>
+<h3 id="removed-0-0-0-9000">Removed<a class="anchor" aria-label="anchor" href="#removed-0-0-0-9000"></a></h3>
 <ul><li>
 <code>shrinkage = "hierarchical"</code> and <code>"none"</code>, with <code>link</code>, <code>hierarchical_reference</code> and <code>hierarchical_variance</code>; <code>joint_link</code>; <code>selection = "rope"</code> and <code>"lfsr"</code>, with <code>rope_delta</code> and <code>bm_qvalue()</code>; <code>evaluate_only</code>. They are superseded by <code>model_type</code>.</li>
 </ul></div>

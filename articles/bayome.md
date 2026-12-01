@@ -1,440 +1,463 @@
 # Getting started with bayome
 
-This vignette runs bayome on a real data set: stool metagenomes from the
-inflammatory bowel disease cohort of the Integrative Human Microbiome
-Project (HMP2 / IBDMDB). It shows how to
+This vignette walks through a complete analysis with bayome on a small
+simulated study: 40 samples and 100 taxa. Small studies are where
+sharing information across taxa helps most, and the models fit in a few
+seconds, so every step below runs as you read it. Because the data are
+simulated, we also know which taxa truly change, and can check the
+results at the end.
 
-1.  prepare the data and write the model formula,
-2.  fit the default model,
-3.  read the results: effects, intervals, local false sign rates and
-    q-values,
-4.  plot them,
-5.  look at the estimated link between prevalence and abundance,
-6.  choose another model type and change the priors.
+The workflow has six steps:
 
-Fitting the model takes several minutes, so the vignette shows the call
-and then reads results saved by `data-raw/hmp2_example.R`, which runs
-exactly that call.
+1.  state the question and look at the data;
+2.  fit the default model;
+3.  check the fit;
+4.  read and plot the results;
+5.  estimate effect sizes;
+6.  report.
 
 ``` r
 
 library(bayome)
 ```
 
-## The data
+## 1. The question and the data
 
-The package includes the HMP2 example data distributed with MaAsLin3:
-the relative abundances of 151 species in 1527 stool samples, and the
-metadata of those samples. See `inst/extdata/README.md` for the source
-and the citations.
+The study compares 20 cases with 20 controls. The question is **which
+taxa differ between cases and controls**, adjusting for age.
+
+We simulate the data from a two-part (hurdle) model, as in real
+microbiome studies: each taxon is present or absent in each sample, and
+when present it has an abundance. Of the 100 taxa, the first 15 change
+with the group, in presence and in abundance and in the same direction
+(9 decrease, 6 increase); about 20% of the taxa have a small age effect.
+Reads are drawn from the abundances with a sequencing depth of about
+20,000.
 
 ``` r
 
-taxa <- read.delim(system.file("extdata", "HMP2_taxonomy.tsv",
-                               package = "bayome"), row.names = 1)
-meta <- read.delim(system.file("extdata", "HMP2_metadata.tsv",
-                               package = "bayome"), row.names = 1)
-dim(taxa)
-#> [1] 1527  151
-taxa[1:3, 1:3]
-#>            Phocaeicola_vulgatus Faecalibacterium_prausnitzii
-#> CSM5FZ3N_P            0.4265226                  0.060255109
-#> CSM5FZ3R_P            0.5369584                  0.007396904
-#> CSM5FZ3T_P            0.5911821                  0.000000000
-#>            Bacteroides_uniformis
-#> CSM5FZ3N_P             0.2692411
-#> CSM5FZ3R_P             0.2526048
-#> CSM5FZ3T_P             0.0000000
+simulate_study <- function(n = 40, J = 100, n_effect = 15, seed = 2026) {
+  set.seed(seed)
+  meta <- data.frame(
+    group = factor(rep(c("control", "case"), each = n / 2),
+                   levels = c("control", "case")),
+    age = round(rnorm(n, 50, 12)),
+    row.names = sprintf("S%02d", seq_len(n)))
+  x <- as.numeric(meta$group == "case")
+  age <- as.numeric(scale(meta$age))
+  p0 <- rnorm(J, 0.3, 1.5)                 # baseline prevalence (logit)
+  a0 <- rnorm(J, 4, 1.5)                   # baseline abundance (log)
+  sigma <- runif(J, 0.5, 1)                # residual sd
+  dir <- c(rep(-1, 9), rep(1, n_effect - 9))
+  eff_p <- c(dir * runif(n_effect, 1, 2), rep(0, J - n_effect))
+  eff_a <- c(dir * runif(n_effect, 0.8, 1.5), rep(0, J - n_effect))
+  age_eff <- ifelse(runif(J) < 0.2, rnorm(J, 0, 0.4), 0)
+  present <- sapply(1:J, function(j)
+    rbinom(n, 1, plogis(p0[j] + eff_p[j] * x + age_eff[j] * age)))
+  logab <- sapply(1:J, function(j)
+    a0[j] + eff_a[j] * x + age_eff[j] * age + rnorm(n, 0, sigma[j]))
+  w <- present * exp(logab)
+  depth <- round(exp(rnorm(n, log(20000), 0.3)))
+  counts <- t(sapply(1:n, function(i) stats::rmultinom(1, depth[i], w[i, ] / sum(w[i, ]))))
+  dimnames(counts) <- list(rownames(meta), sprintf("taxon_%03d", 1:J))
+  truth <- data.frame(feature = colnames(counts), prevalence = eff_p,
+                      abundance = eff_a / log(2))   # log2 scale, as bayome
+  list(counts = counts, meta = meta, truth = truth)
+}
+
+sim <- simulate_study()
+counts <- sim$counts
+meta <- sim$meta
+counts[1:3, 1:5]
+#>     taxon_001 taxon_002 taxon_003 taxon_004 taxon_005
+#> S01         0         0         0         9      1583
+#> S02         0       109         0        14      1299
+#> S03         0        60         0        51         0
+head(meta)
+#>       group age
+#> S01 control  56
+#> S02 control  37
+#> S03 control  52
+#> S04 control  49
+#> S05 control  42
+#> S06 control  20
 ```
 
-Each participant gave several samples over time:
+Before fitting anything, look at how much information each taxon has.
+Many taxa are present in only a few samples: for them, a model per taxon
+has little to work with.
 
 ``` r
 
-length(unique(meta$participant_id))
-#> [1] 120
-summary(as.vector(table(meta$participant_id)))
-#>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>    1.00   10.00   12.00   12.72   17.25   25.00
-table(meta$diagnosis)
-#> 
-#>     CD nonIBD     UC 
-#>    685    405    437
-```
-
-Many species are present in only a few samples. These are the features
-for which sharing information across features matters most:
-
-``` r
-
-n_present <- colSums(taxa > 0)
+n_present <- colSums(counts > 0)
 summary(n_present)
 #>    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
-#>     3.0   126.0   434.0   493.6   778.0  1374.0
-sum(n_present < 30)
-#> [1] 13
+#>    1.00   11.75   21.50   21.11   31.25   40.00
+hist(n_present, breaks = 20, main = NULL,
+     xlab = "Samples where the taxon is present (of 40)")
 ```
 
-We set the reference levels explicitly: healthy controls (`nonIBD`) and
-no antibiotics.
+![](bayome_files/figure-html/explore-1.png)
+
+## 2. Fit the default model
+
+The call follows MaAsLin3. `exposure` names the variable of interest;
+the other covariates (here `age`) are adjustment covariates. Continuous
+covariates are standardised, abundances are normalised (TSS) and
+log2-transformed, as in MaAsLin3.
 
 ``` r
 
-meta$diagnosis <- factor(meta$diagnosis, levels = c("nonIBD", "UC", "CD"))
-meta$antibiotics <- factor(meta$antibiotics, levels = c("No", "Yes"))
+fit <- bayome(counts, meta, output = NULL, formula = ~ group + age,
+              exposure = "group", save_models = TRUE, verbosity = "quiet")
+fit
+#> <bayome>
+#>   40 samples, 99 features, formula: ~group + age
+#>   prevalence 7 associations with qval_individual <= 0.1
+#>   abundance  5 associations with qval_individual <= 0.1
 ```
 
-## The model formula
+The default model, `model_type = "IV"`, fits all taxa and both parts in
+one INLA model and shares information in four ways:
 
-The question is how the microbiome differs between patients with Crohn’s
-disease (CD) or ulcerative colitis (UC) and controls, so the
-**exposure** is `diagnosis`. Antibiotic use, age and sequencing depth
-(`reads`) are **adjustment covariates**. Repeated samples of the same
-participant are handled with a random intercept, `(1 | participant_id)`.
-The formula uses lme4 notation;
-[`bm_inla_formula()`](https://jmartinez-minaya.github.io/bayome/reference/bm_inla_formula.md)
-shows how bayome translates it for INLA, without fitting anything:
+- the residual variances of the abundance part are moderated across
+  taxa, as in limma;
+- the age effects are pooled across taxa, around a common effect;
+- the group effects on abundance are pooled across taxa;
+- the abundance effect of each taxon is linked to its prevalence effect,
+  `u_A = lambda * u_P + e`, with one `lambda` estimated from all taxa.
+
+`lambda` says how much the abundance changes follow the prevalence
+changes:
 
 ``` r
 
-form <- ~ diagnosis + antibiotics + age + reads + (1 | participant_id)
-bm_inla_formula(form, meta)
-#> <bm_inla_model>
-#> INLA formula:
-#>   y ~ 1 + diagnosis + antibiotics + age + reads + f(.bm_re_participant_id, model = "iid", hyper = .bm_hyper$random)
+fit$lambda
+#> groupcase 
+#> 0.3475908
 ```
 
-The dysbiosis score of the HMP2 metadata is not used: it is computed
-from the microbiome itself, so it is closer to an outcome than to a
-covariate.
+A positive `lambda` means that taxa that become less frequent in cases
+also tend to become less abundant when present. A taxon with few
+non-zero samples then borrows its abundance effect from its prevalence
+effect.
 
-## Fitting the model
+## 3. Check the fit
+
+**Taxa that could not be fitted.** A part is skipped when it has nothing
+to learn from: a taxon present in every sample has no prevalence model,
+and a taxon with too few non-zero samples has no abundance model. The
+reason is in the `error` column:
 
 ``` r
 
-set.seed(1)
-fit <- bayome(
-  input_data     = taxa,
-  input_metadata = meta,
-  output         = "hmp2_bayome",
-  formula        = form,
-  exposure       = "diagnosis",
-  normalization  = "TSS",
-  transform      = "LOG",
-  cores          = 4
-)
+res <- fit$results
+table(res$error[res$name == "groupcase"], useNA = "ifany")
+#> 
+#> Feature present in all samples: prevalence model not fitted 
+#>                                                           1 
+#>            Too few non-zero samples for the abundance model 
+#>                                                           3 
+#>                                                        <NA> 
+#>                                                         194
 ```
 
-bayome fits all species and both parts in one INLA model. With the
-default model type (`model_type = "IV"`), for the exposure
-(`diagnosisUC` and `diagnosisCD`):
-
-- **prevalence** (presence/absence, all samples): a logistic model, with
-  each species estimated from its own data;
-- **abundance** (log2 relative abundance, samples where the species is
-  present): a linear model whose species effects are linked to the
-  prevalence effects, `u_A = lambda * u_P + e`, with `e` shared across
-  species through a common prior.
-
-The effects of each adjustment covariate are also pooled across species,
-around a common effect, in each part separately. Here the model has
-twelve hyperparameters: `lambda` and the spread of `e` for CD and for
-UC, the spread of the adjustment effects for each of the three
-adjustment columns and part, and the variance of the participant effect
-in each part. The residual variances, one per species, are estimated
-outside INLA by variational updates (`"vb"`) with a common prior, as in
-limma.
-
-Continuous covariates (`age`, `reads`) are standardised, abundance
-effects are compared with their median across species (compositional
-correction), and associations are selected by Benjamini–Hochberg on
-2·lfsr.
-
-`fit$results` holds the results table, and `output` gets
-`all_results.tsv` and `significant_results.tsv`. Here we read the saved
-results:
+**Residual variances.** They are estimated by variational updates
+alternating with INLA. Check that the updates converged (largest change
+below 1%) and how much the variances were moderated (`d0`, in
+observations):
 
 ``` r
 
-res <- read.delim(system.file("extdata", "HMP2_bayome_results.tsv",
-                              package = "bayome"))
-info <- read.delim(system.file("extdata", "HMP2_bayome_lambda.tsv",
-                               package = "bayome"))
+vb <- attr(fit$fits$joint, "bm_vb")
+vb[c("iterations", "last_change", "d0", "s02")]
+#> $iterations
+#> [1] 3
+#> 
+#> $last_change
+#> [1] 0.003714701
+#> 
+#> $d0
+#> [1] 25.04314
+#> 
+#> $s02
+#> [1] 1.379082
 ```
 
-The fit took 11.1 minutes on a laptop with 4 threads.
-
-## The results table
-
-There is one row per species, coefficient and model part:
+**Hyperparameters.** The spread of the pooled effects (as precisions)
+and `lambda`. A precision that is huge means that the effects were
+pooled almost to their common value:
 
 ``` r
 
-str(res)
-#> 'data.frame':    1510 obs. of  18 variables:
-#>  $ feature        : chr  "Escherichia_coli" "Flavonifractor_plautii" "Lachnospira_pectinoschiza" "Enterocloster_bolteae" ...
-#>  $ metadata       : chr  "antibiotics" "antibiotics" "antibiotics" "antibiotics" ...
-#>  $ value          : chr  "Yes" "Yes" "Yes" "Yes" ...
-#>  $ name           : chr  "antibioticsYes" "antibioticsYes" "antibioticsYes" "antibioticsYes" ...
-#>  $ coef           : num  1.49 0.58 -1.29 1.18 1.07 ...
-#>  $ stderr         : num  0.324 0.198 0.362 0.264 0.309 ...
-#>  $ lower_95       : num  0.857 0.193 -2.003 0.663 0.464 ...
-#>  $ upper_95       : num  2.128 0.968 -0.584 1.697 1.676 ...
-#>  $ prob_positive  : num  1 1 0 1 1 1 1 1 1 1 ...
-#>  $ lfsr           : num  0 0 0 0 0 0 0 0 0 0 ...
-#>  $ qval_individual: num  0 0 0 0 0 0 0 0 0 0 ...
-#>  $ lfsr_joint     : num  0 0 0 0 0 0 0 0 0 0 ...
-#>  $ qval_joint     : num  0 0 0 0 0 0 0 0 0 0 ...
-#>  $ null_hypothesis: num  -0.106 -0.106 -0.106 -0.106 -0.106 ...
-#>  $ error          : chr  NA NA NA NA ...
-#>  $ model          : chr  "abundance" "abundance" "abundance" "abundance" ...
-#>  $ N              : int  1527 1527 1527 1527 1527 1527 1527 1527 1527 1527 ...
-#>  $ N_not_zero     : int  707 1224 500 866 333 843 769 409 434 1224 ...
+fit$fits$joint$summary.hyperpar[, c("mean", "0.025quant", "0.975quant")]
+#>                                   mean 0.025quant   0.975quant
+#> Precision for eA_groupcase  36.2021839  4.1982482  180.1729915
+#> Precision for gP_age       619.8571657 17.1605079 4126.2071058
+#> Precision for gA_age        21.7199613 10.1271719   42.9336215
+#> Beta for dPc_groupcase       0.3601449  0.2221935    0.5107503
 ```
 
-`coef` is the posterior mean, `lower_95` and `upper_95` the 95% credible
-interval, `lfsr` the probability that the sign of `coef` is wrong, and
-`qval_individual` the q-value of the selection rule. There are no
-p-values.
+## 4. Read and plot the results
 
-Number of associations at `qval_individual <= 0.1`, per coefficient and
-model part:
+There is one row per taxon, coefficient and model part. `coef` is the
+posterior mean, `lower_95` and `upper_95` the 95% credible interval,
+`lfsr` the probability that the sign of the effect is wrong, and
+`qval_individual` the q-value (Benjamini–Hochberg on 2·lfsr, for each
+coefficient and part). Abundance effects are compared with the reference
+of the central taxa (compositional correction), reported in
+`null_hypothesis`.
+
+Associations with the group at `qval_individual <= 0.1`:
 
 ``` r
 
-sig <- res[!is.na(res$qval_individual) & res$qval_individual <= 0.1 &
-             is.na(res$error), ]
-table(sig$name, sig$model)
-#>                 
-#>                  abundance prevalence
-#>   antibioticsYes         9         35
-#>   reads                 12        139
+grp <- res[res$name == "groupcase" & is.na(res$error), ]
+sel <- grp[grp$qval_individual <= 0.1, ]
+table(sel$model)
+#> 
+#>  abundance prevalence 
+#>          5          7
+sel[order(sel$model, sel$qval_individual),
+    c("feature", "model", "coef", "lower_95", "upper_95", "lfsr",
+      "qval_individual", "N_not_zero")]
+#>      feature      model      coef   lower_95   upper_95         lfsr
+#> 2  taxon_009  abundance -1.680637 -2.3488943 -1.0123793 4.586240e-05
+#> 3  taxon_015  abundance  1.111297  0.4368468  1.7857470 3.920339e-05
+#> 4  taxon_012  abundance  1.075169  0.3895575  1.7607803 7.052085e-05
+#> 11 taxon_004  abundance -1.294347 -1.9209145 -0.6677793 1.222161e-03
+#> 12 taxon_006  abundance -1.342007 -2.0077017 -0.6763121 1.326111e-03
+#> 1  taxon_015 prevalence  3.252731  1.7633509  4.7421103 9.325244e-06
+#> 5  taxon_007 prevalence -2.416489 -3.7469034 -1.0860752 1.854497e-04
+#> 6  taxon_009 prevalence -3.025081 -4.6799344 -1.3702280 1.699488e-04
+#> 7  taxon_011 prevalence  2.503221  1.1623637  3.8440793 1.265914e-04
+#> 8  taxon_012 prevalence  2.982278  1.2929458  4.6716105 2.700474e-04
+#> 9  taxon_004 prevalence -2.282779 -3.5966655 -0.9688934 3.304668e-04
+#> 10 taxon_005 prevalence -3.227885 -5.1498269 -1.3059431 4.978433e-04
+#>    qval_individual N_not_zero
+#> 2      0.004402791         28
+#> 3      0.004402791         22
+#> 4      0.004513335         28
+#> 11     0.050922678         23
+#> 12     0.050922678         30
+#> 1      0.001827748         22
+#> 5      0.009087037         21
+#> 6      0.009087037         28
+#> 7      0.009087037         20
+#> 8      0.010585860         28
+#> 9      0.010795249         23
+#> 10     0.013939613         11
 ```
 
-The species with the strongest evidence of an association with Crohn’s
-disease (`diagnosisCD`) in abundance, selected or not:
+The selection is the answer to “which taxa change?”. The ranking by
+`lfsr` answers “which first?”, which is what matters when only a few
+taxa can be followed up:
 
 ``` r
 
-cd_abun <- res[res$name == "diagnosisCD" & res$model == "abundance" &
-                 is.na(res$error), ]
-cd_abun <- cd_abun[order(cd_abun$lfsr), ]
-head(cd_abun[, c("feature", "coef", "lower_95", "upper_95", "lfsr",
-                 "qval_individual", "N_not_zero")], 10)
-#>                            feature       coef    lower_95    upper_95  lfsr
-#> 256          Enterocloster_bolteae  0.7808238  0.28273621 1.278911295 0.001
-#> 517 Enterocloster_clostridioformis  0.7839185  0.23280145 1.335035538 0.008
-#> 516           Bacteroides_fragilis  0.6414726  0.13328869 1.149656596 0.009
-#> 519        Clostridium_sp_AM49_4BH -0.5276149 -1.06052476 0.005294875 0.012
-#> 518          Clostridium_symbiosum  0.6333938  0.11300358 1.153783958 0.013
-#> 528               Escherichia_coli  0.5607446  0.06632585 1.055163411 0.019
-#> 531            Ruminococcus_gnavus  0.5655584  0.06429247 1.066824245 0.020
-#> 532    Eisenbergiella_massiliensis  0.5571887  0.03115734 1.083220029 0.025
-#> 529         Flavonifractor_plautii  0.5335029  0.03757897 1.029426927 0.026
-#> 530          Phocaeicola_coprocola  0.7423226  0.05009376 1.434551492 0.027
-#>     qval_individual N_not_zero
-#> 256          0.2960        866
-#> 517          0.7696        312
-#> 516          0.7696        787
-#> 519          0.7696        344
-#> 518          0.7696        539
-#> 528          0.7992        707
-#> 531          0.7992        767
-#> 532          0.7992        417
-#> 529          0.7992       1224
-#> 530          0.7992        101
+head(grp[order(grp$lfsr), c("feature", "model", "coef", "lfsr")], 10)
+#>      feature      model      coef         lfsr
+#> 1  taxon_015 prevalence  3.252731 9.325244e-06
+#> 3  taxon_015  abundance  1.111297 3.920339e-05
+#> 2  taxon_009  abundance -1.680637 4.586240e-05
+#> 4  taxon_012  abundance  1.075169 7.052085e-05
+#> 7  taxon_011 prevalence  2.503221 1.265914e-04
+#> 6  taxon_009 prevalence -3.025081 1.699488e-04
+#> 5  taxon_007 prevalence -2.416489 1.854497e-04
+#> 8  taxon_012 prevalence  2.982278 2.700474e-04
+#> 9  taxon_004 prevalence -2.282779 3.304668e-04
+#> 10 taxon_005 prevalence -3.227885 4.978433e-04
 ```
 
-Abundance effects are on the log2 scale: a `coef` of −2 means that, when
-the species is present, its relative abundance is about four times lower
-in Crohn’s disease than in controls, relative to the median species.
+**Plots.** Every plot function takes the fit (or its results table) and
+returns a ggplot object.
 
-## Plots
-
-All plot functions take a `bayome` fit or its results table, and return
-a `ggplot` object that can be modified or saved with
-[`ggplot2::ggsave()`](https://ggplot2.tidyverse.org/reference/ggsave.html).
-
-**Overview.**
-[`bm_plot_summary()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
-shows the effects of the top species on every coefficient, with the
-selected associations marked: the exposure in the coefficient plot on
-the left (the default for a fit; with a results table we name the
-coefficients) and the adjustment covariates in the heatmap:
+The summary shows the top taxa: the exposure on the left, with
+intervals, filled when selected; the adjustment covariates in the
+heatmap on the right.
 
 ``` r
 
-bm_plot_summary(res, n_top = 30, coef_names = c("diagnosisUC", "diagnosisCD"))
+bm_plot_summary(fit, n_top = 25)
 ```
 
-![](bayome_files/figure-html/summary-1.png)
+![](bayome_files/figure-html/plot-summary-1.png)
 
-**Effects with their intervals.**
-[`bm_plot_effects()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
-shows one coefficient in both parts, with 95% credible intervals:
+The effects of one coefficient in both parts:
 
 ``` r
 
-bm_plot_effects(res, "diagnosisCD", n_top = 25)
+bm_plot_effects(fit, "groupcase", n_top = 20)
 ```
 
-![](bayome_files/figure-html/effects-1.png)
+![](bayome_files/figure-html/plot-effects-1.png)
 
-**The data behind an association.**
-[`bm_plot_association()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
-shows, for one species and one variable, the share of samples where the
-species is present and its abundance where present. With a fit it uses
-`fit$data` and `fit$metadata`; here we build the same log2 table from
-the raw data:
+The data behind one association: the share of samples where the taxon is
+present in each group, and its abundance where present.
 
 ``` r
 
-abun <- as.matrix(taxa / rowSums(taxa))
-abun[abun == 0] <- NA
-abun <- as.data.frame(log2(abun))
-top_cd <- cd_abun$feature[1]
-bm_plot_association(res, top_cd, "diagnosis", data = abun, metadata = meta)
+top <- sel$feature[which.min(sel$qval_individual)]
+bm_plot_association(fit, top, "group")
 ```
 
-![](bayome_files/figure-html/association-1.png)
+![](bayome_files/figure-html/plot-association-1.png)
 
-## The link between prevalence and abundance
+## 5. Effect sizes
 
-The model estimates one link `lambda` per exposure coefficient: how much
-the abundance effects follow the prevalence effects across species. With
-`lambda` near 0 the two parts are unrelated and the abundance part
-reduces to a hierarchical model; with `lambda > 0`, species that become
-less frequent also tend to become less abundant when present.
-`fit$lambda` is `NULL` for the model types without the link.
+Pooling the group effects (types III and IV) shrinks the abundance
+effects towards their common value: model type IV is the best at
+*finding* the taxa that change, but its abundance effects are smaller
+than the truth. For effect sizes, fit the model without that pooling as
+well. Model type 0 is MaAsLin3’s model fitted the Bayesian way:
 
 ``` r
 
-info[, c("name", "lambda")]
-#>          name    lambda
-#> 1 diagnosisUC 0.2860644
-#> 2 diagnosisCD 0.3071781
+fit0 <- bayome(counts, meta, output = NULL, formula = ~ group + age,
+               exposure = "group", model_type = "0", save_models = TRUE,
+               verbosity = "quiet")
 ```
 
-[`bm_plot_link()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
-shows the prevalence and abundance effects of each species for one
-coefficient. With a fit, the estimated `lambda` appears in the subtitle;
-`fit$lambda` holds all of them.
+Comparing the two fits shows what sharing information changes:
 
 ``` r
 
-bm_plot_link(res, "diagnosisCD")
+grp0 <- fit0$results[fit0$results$name == "groupcase" & is.na(fit0$results$error), ]
+both <- merge(grp, grp0, by = c("feature", "model"), suffixes = c("_IV", "_0"))
+with(both, table(model, type_IV = qval_individual_IV <= 0.1,
+                 type_0 = qval_individual_0 <= 0.1))
+#> , , type_0 = FALSE
+#> 
+#>             type_IV
+#> model        FALSE TRUE
+#>   abundance     85    0
+#>   prevalence    91    3
+#> 
+#> , , type_0 = TRUE
+#> 
+#>             type_IV
+#> model        FALSE TRUE
+#>   abundance      0    5
+#>   prevalence     0    4
 ```
 
-![](bayome_files/figure-html/link-1.png)
+Taxa selected by type IV but not by type 0 are those whose evidence
+relies on the information shared across taxa and between the two parts.
 
-For a species with few non-zero samples, the abundance effect borrows
-from its prevalence effect through `lambda`, instead of being shrunk
-towards zero.
-
-## Other model types
-
-`model_type` sets how much information is shared across species. The
-default, `"IV"`, is the best at finding which species change, but
-pooling the exposure shrinks the abundance effects towards their common
-value. For effect sizes, fit the model without that pooling as well, for
-example type `"0"` (MaAsLin3’s model, fitted the Bayesian way) or `"II"`
-(adjustment effects pooled):
+The prevalence-abundance plot of type 0 is a check of the assumption
+behind `lambda`: in type 0 both parts are estimated separately, so when
+most taxa fall in the concordant quadrants (both up or both down),
+prevalence and abundance do change together in these data.
 
 ``` r
 
-fit0 <- bayome(taxa, meta, output = NULL, formula = form,
-               exposure = "diagnosis", model_type = "0")
+bm_plot_link(fit0, "groupcase")
 ```
 
-Species selected by type `"IV"` but not by type `"0"` are those whose
-evidence relies on the information shared through `lambda`. With strong
-confounders that have large effects on a few species, type `"I"` (no
-pooling of the adjustment effects) adjusts each species fully. See
+![](bayome_files/figure-html/plot-link-1.png)
+
+**Predictive criteria.**
+[`bm_compare()`](https://jmartinez-minaya.github.io/bayome/reference/bm_criteria.md)
+puts the fits side by side with DIC, WAIC and LCPO (minus the mean
+leave-one-out log predictive density), for each part; smaller is better
+for all three. They are computed from the saved fits
+(`save_models = TRUE`), at no extra fitting cost. Type 0 needs more
+non-zero samples for the abundance part, so each part is compared on the
+taxa that both fits have:
+
+``` r
+
+cmp <- bm_compare("0" = fit0, IV = fit)
+#> Criteria are compared on the features that all fits have in each part; mlik covers each fit's own data and is not comparable.
+cmp[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
+#>   model       part features       DIC      WAIC      LCPO       dDIC      dWAIC
+#> 1     0 prevalence       98  4329.746  4353.018 0.5560104 95.8632540 108.705275
+#> 2    IV prevalence       98  4233.882  4244.313 0.5413938  0.0000000   0.000000
+#> 3     0  abundance       90  6744.864  6750.887 1.6324224  0.0704528   4.935919
+#> 4    IV  abundance       90  6744.794  6745.951 1.6255738  0.0000000   0.000000
+#> 5     0      total       NA 11074.610 11103.905 0.9286974 95.9337068 113.641194
+#> 6    IV      total       NA 10978.676 10990.264 0.9167703  0.0000000   0.000000
+#>         dLCPO
+#> 1 0.014616632
+#> 2 0.000000000
+#> 3 0.006848567
+#> 4 0.000000000
+#> 5 0.011927088
+#> 6 0.000000000
+```
+
+`dDIC`, `dWAIC` and `dLCPO` are the differences from the best model of
+each part. Here type IV predicts both parts better, which agrees with
+the simulation: prevalence and abundance do change together. These
+criteria measure prediction, not how well a model finds associations,
+and the residual variances are fixed at their estimates; read them
+together with the checks above.
+
+## 6. Checking against the truth
+
+The data are simulated, so we can see how well each model did.
+
+``` r
+
+truth <- sim$truth
+check <- function(r, label) {
+  r <- merge(r, truth, by = "feature")
+  r$true <- ifelse(r$model == "prevalence", r$prevalence, r$abundance)
+  r$sel <- r$qval_individual <= 0.1
+  out <- do.call(rbind, lapply(split(r, r$model), function(d) data.frame(
+    model_type = label, part = d$model[1],
+    true_found = sum(d$sel & d$true != 0), of = sum(d$true != 0),
+    false_found = sum(d$sel & d$true == 0))))
+  rownames(out) <- NULL
+  out
+}
+rbind(check(grp, "IV"), check(grp0, "0"))
+#>   model_type       part true_found of false_found
+#> 1         IV  abundance          5 15           0
+#> 2         IV prevalence          7 15           0
+#> 3          0  abundance          5 14           0
+#> 4          0 prevalence          4 15           0
+```
+
+And the effect sizes in abundance, compared with the reference of the
+central taxa:
+
+``` r
+
+ab <- merge(both[both$model == "abundance", ], truth, by = "feature")
+lim <- range(c(ab$abundance, ab$coef_0 - ab$null_hypothesis_0))
+plot(ab$abundance, ab$coef_0 - ab$null_hypothesis_0, pch = 19, col = "grey40",
+     xlim = lim, ylim = lim, xlab = "True abundance effect (log2)",
+     ylab = "Estimated effect")
+points(ab$abundance, ab$coef_IV - ab$null_hypothesis_IV, pch = 17,
+       col = "#8B008B")
+abline(0, 1, lty = 2)
+legend("topleft", c("type 0", "type IV"), pch = c(19, 17),
+       col = c("grey40", "#8B008B"), bty = "n")
+```
+
+![](bayome_files/figure-html/truth-size-1.png)
+
+Type IV pulls the abundance effects towards zero, type 0 does not: use
+type IV to find the taxa and type 0 to say how much they change.
+
+## Reporting
+
+A short checklist for a paper:
+
+- the model type and why (`"IV"` to find associations; `"0"` for effect
+  sizes), the exposure and the adjustment covariates;
+- the estimated `lambda`;
+- the number of taxa fitted in each part, and why the others were not;
+- the selection rule: Benjamini–Hochberg on 2·lfsr at q ≤ 0.1, per
+  coefficient and part;
+- for each selected taxon: the part, the direction, the effect with its
+  95% credible interval (from type 0 for abundance) and the `lfsr`;
+- the priors, if changed with
+  [`bm_prior()`](https://jmartinez-minaya.github.io/bayome/reference/bm_prior.md).
+
+See
 [`?bayome`](https://jmartinez-minaya.github.io/bayome/reference/bayome.md)
-for all the types.
-
-## Selecting associations
-
-`qval_individual` is Benjamini–Hochberg on 2·lfsr, separately for each
-coefficient and model part. For species without an effect the lfsr
-behaves like a one-sided p-value, so 2·lfsr can be used as a p-value;
-this rule controlled the false discovery rate in simulations. For
-`diagnosisCD` in abundance:
-
-``` r
-
-d <- res[res$name == "diagnosisCD" & res$model == "abundance" &
-           is.na(res$error), ]
-all.equal(d$qval_individual, p.adjust(pmin(2 * d$lfsr, 1), "BH"))
-#> [1] TRUE
-```
-
-## Priors
-
-Priors are set with
-[`bm_prior()`](https://jmartinez-minaya.github.io/bayome/reference/bm_prior.md)
-and passed to `bayome(prior = )`. For example, a less informative prior
-for the prevalence effects of each species:
-
-``` r
-
-pr <- bm_prior(fixed_sd_prevalence = 5)
-pr$fixed
-#> $prevalence
-#> [1] 0.04
-#> 
-#> $abundance
-#> [1] 0.01
-#> 
-#> $adjustment
-#> [1] 0.16
-```
-
-``` r
-
-fit2 <- bayome(taxa, meta, output = NULL, formula = form, prior = pr)
-```
-
-## Session information
-
-``` r
-
-sessionInfo()
-#> R version 4.6.2 (2026-10-29)
-#> Platform: x86_64-pc-linux-gnu
-#> Running under: Ubuntu 26.04.1 LTS
-#> 
-#> Matrix products: default
-#> BLAS:   /usr/lib/x86_64-linux-gnu/openblas-pthread/libblas.so.3 
-#> LAPACK: /usr/lib/x86_64-linux-gnu/openblas-pthread/libopenblasp-r0.3.32.so;  LAPACK version 3.12.0
-#> 
-#> locale:
-#>  [1] LC_CTYPE=C.UTF-8       LC_NUMERIC=C           LC_TIME=C.UTF-8       
-#>  [4] LC_COLLATE=C.UTF-8     LC_MONETARY=C.UTF-8    LC_MESSAGES=C.UTF-8   
-#>  [7] LC_PAPER=C.UTF-8       LC_NAME=C              LC_ADDRESS=C          
-#> [10] LC_TELEPHONE=C         LC_MEASUREMENT=C.UTF-8 LC_IDENTIFICATION=C   
-#> 
-#> time zone: UTC
-#> tzcode source: system (glibc)
-#> 
-#> attached base packages:
-#> [1] stats     graphics  grDevices utils     datasets  methods   base     
-#> 
-#> other attached packages:
-#> [1] bayome_0.0.0.9000
-#> 
-#> loaded via a namespace (and not attached):
-#>  [1] Matrix_1.7-6       gtable_0.3.6       jsonlite_2.0.0     dplyr_1.2.1       
-#>  [5] compiler_4.6.2     tidyselect_1.2.1   jquerylib_0.1.4    systemfonts_1.3.4 
-#>  [9] scales_1.4.0       textshaping_1.1.0  yaml_2.3.12        fastmap_1.2.0     
-#> [13] lattice_0.23-1     ggplot2_4.0.4      R6_2.6.1           labeling_0.4.3    
-#> [17] patchwork_1.3.2    generics_0.1.4     knitr_1.52         rbibutils_2.4.1   
-#> [21] tibble_3.3.1       desc_1.4.3         bslib_0.12.0       pillar_1.11.1     
-#> [25] RColorBrewer_1.1-3 rlang_1.3.0        cachem_1.1.0       xfun_0.63         
-#> [29] fs_2.1.0           sass_0.5.0         S7_1.0.0           otel_0.3.0        
-#> [33] cli_3.6.6          withr_3.0.3        pkgdown_2.2.1      magrittr_2.0.5    
-#> [37] Rdpack_2.6.6       digest_0.6.39      grid_4.6.2         lifecycle_1.0.5   
-#> [41] reformulas_0.4.4   vctrs_0.7.3        evaluate_1.0.5     glue_1.8.1        
-#> [45] farver_2.1.2       ragg_1.5.2         rmarkdown_2.32     tools_4.6.2       
-#> [49] pkgconfig_2.0.3    htmltools_0.5.9
-```
+for all the model types and the [HMP2
+example](https://jmartinez-minaya.github.io/bayome/articles/articles/hmp2.md)
+for a larger, real data set.
