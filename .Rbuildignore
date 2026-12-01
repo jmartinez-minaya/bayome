@@ -19,3 +19,4 @@
 ^Meta$
 ^benchmarks$
 ^\.lintr$
+^methods$

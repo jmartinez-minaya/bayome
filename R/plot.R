@@ -32,7 +32,7 @@
 #' @param n_top Number of features to show.
 #' @param coef_names Coefficients (values of the `name` column, such as
 #'   `"diagnosisCD"`) for the coefficient plot. Default: the coefficients
-#'   of the `exposure` for a joint fit; otherwise the two with the smallest
+#'   of the `exposure` for a fit; for a results table, the two with the smallest
 #'   mean log q-value among the top features.
 #' @param heatmap_names Coefficients for the heatmap. Default: all the other
 #'   coefficients.
@@ -90,7 +90,7 @@ bm_plot_summary <- function(x, n_top = 30, coef_names = NULL,
   top <- .bm_top_features(res, n_top)
   res <- res[res$feature %in% top, , drop = FALSE]
 
-  # Default: the exposure of a joint fit goes to the coefficient plot.
+  # Default: the exposure of a fit goes to the coefficient plot.
   exposure <- if (inherits(x, "bayome")) x$settings$exposure else NULL
   if (is.null(coef_names) && length(exposure) && "metadata" %in% colnames(res)) {
     coef_names <- setdiff(unique(res$name[res$metadata %in% exposure]), heatmap_names)

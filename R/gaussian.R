@@ -249,12 +249,14 @@
 
 # Results of one coefficient and model part from the linear combinations W
 # (one per feature). Without median comparison everything is exact. With
-# it, the median over features is taken on joint draws: delta_j = beta_j -
-# median_j(beta), and `prob_positive` and `lfsr` (and, with
-# subtract_median, all the summaries) refer to delta. `df` and `W_scaled`:
-# t correction of the "vb" residual variances (see the header).
-.bm_coef_results <- function(g, W, compare, subtract_median, n_draws, df = Inf,
-                             W_scaled = NULL) {
+# it (and at least three features), the median over features is taken on
+# joint draws: delta_j = beta_j - median_j(beta), and `prob_positive` and
+# `lfsr` (and, with subtract_median, all the summaries) refer to delta. With
+# a `threshold` t > 0 an effect only counts beyond t from the median:
+# lfsr = min(P(delta <= t), P(delta >= -t)). `df` and `W_scaled`: t
+# correction of the "vb" residual variances (see the header).
+.bm_coef_results <- function(g, W, compare, subtract_median, n_draws, threshold = 0,
+                             df = Inf, W_scaled = NULL) {
   st <- .bm_lincomb_summary(g, W, df, W_scaled)
   null_h <- 0
   if (compare && ncol(W) >= 3) {
@@ -265,7 +267,7 @@
     if (subtract_median) st[, c("coef", "stderr", "lower_95", "upper_95")] <-
       .bm_draws_summary(delta)
     st$prob_positive <- rowMeans(delta > 0)
-    st$lfsr <- pmin(rowMeans(delta <= 0), rowMeans(delta >= 0))
+    st$lfsr <- pmin(rowMeans(delta <= threshold), rowMeans(delta >= -threshold))
   }
   st$null_hypothesis <- null_h
   st

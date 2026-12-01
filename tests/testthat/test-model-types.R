@@ -16,15 +16,6 @@ types_data <- function(seed = 3) {
   list(counts = counts, meta = meta)
 }
 
-test_that("model_type is checked", {
-  d <- types_data()
-  expect_error(bayome(d$counts, d$meta, output = NULL, formula = ~ group + age,
-                      model_type = "VI", verbosity = "quiet"), "model_type")
-  expect_error(bayome(d$counts, d$meta, output = NULL, formula = ~ group + age,
-                      model_type = "II", shrinkage = "none", verbosity = "quiet"),
-               "only available")
-})
-
 test_that("the six model types fit, with the expected hyperparameters", {
   skip_if_not_installed("INLA")
   d <- types_data()
@@ -55,7 +46,7 @@ test_that("the six model types fit, with the expected hyperparameters", {
     expect_equal(attr(fits[[ty]]$fits$joint, "bm_vb")$model_type, ty)
     expect_equal(fits[[ty]]$settings$model_type, ty)
   }
-  expect_equal(unname(fits[["III"]]$lambda), 0)
+  for (ty in c("0", "I", "II", "III")) expect_null(fits[[ty]]$lambda)
   expect_true(unname(fits[["IV"]]$lambda) != 0)
   expect_true(unname(fits[["V"]]$lambda) != 0)
 
@@ -90,14 +81,4 @@ test_that("model type 0 follows per-feature least squares", {
     unname(stats::coef(stats::lm(log(rel[i, j]) ~ group + age, d$meta[i, ]))["groupb"])
   }, numeric(1))
   expect_gt(stats::cor(r$coef, ls), 0.99)
-})
-
-test_that("joint_link is ignored with model_type", {
-  skip_if_not_installed("INLA")
-  d <- types_data()
-  expect_warning(
-    f <- bayome(d$counts, d$meta, output = NULL, formula = ~ group + age, exposure = "group",
-                model_type = "III", joint_link = "estimated", verbosity = "quiet"),
-    "ignored")
-  expect_equal(unname(f$lambda), 0)
 })
