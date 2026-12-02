@@ -63,6 +63,7 @@
 #' bm_plot_summary(res)
 #' bm_plot_effects(res, "diagnosisCD")
 #' bm_plot_link(res, "diagnosisCD")
+#' @author Joaquín Martínez-Minaya
 #' @name bm_plot
 NULL
 
@@ -294,7 +295,10 @@ bm_plot_association <- function(x, feature, variable,
 .bm_coef_plot <- function(res, names, threshold, facet = "name") {
   res$model <- factor(res$model, levels = c("prevalence", "abundance"))
   res$selected <- !is.na(res$qval_individual) & res$qval_individual <= threshold
-  res$fill <- ifelse(res$selected, as.character(res$model), "none")
+  # all levels kept, so that the legend always has both parts (its keys get
+  # one shape per part) even when only one part has selected associations
+  res$fill <- factor(ifelse(res$selected, as.character(res$model), "none"),
+                     levels = c("prevalence", "abundance", "none"))
   res[[facet]] <- if (facet == "name") factor(res$name, levels = names) else res[[facet]]
   ref <- if ("null_hypothesis" %in% colnames(res)) res$null_hypothesis else 0
   ref[is.na(ref)] <- 0

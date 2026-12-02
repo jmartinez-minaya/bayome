@@ -53,6 +53,16 @@ test_that("plot functions return plots that draw", {
   }
 })
 
+test_that("coefficient plots draw when only one part, or none, is selected", {
+  fit <- make_plot_fit()
+  fit$results$qval_individual <- 0.5
+  fit$results$qval_individual[fit$results$model == "abundance"][1] <- 0.001
+  expect_no_error(draws(bm_plot_effects(fit, "diagnosisCD")))
+  expect_no_error(draws(bm_plot_summary(fit)))
+  fit$results$qval_individual <- 0.5
+  expect_no_error(draws(bm_plot_effects(fit, "diagnosisCD")))
+})
+
 test_that("bm_plot_summary puts the exposure on the left and the rest in the heatmap", {
   fit <- make_plot_fit()
   fit$settings$exposure <- "diagnosis"
