@@ -27,3 +27,6 @@ Mirrors how \code{maaslin3()} combines \code{fixed_effects}, \code{random_effect
 bm_compose_formula(fixed_effects = c("diagnosis", "age"),
                    random_effects = "subject")
 }
+\author{
+Joaquín Martínez-Minaya
+}

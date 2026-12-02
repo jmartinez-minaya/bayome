@@ -103,3 +103,6 @@ bm_plot_summary(res)
 bm_plot_effects(res, "diagnosisCD")
 bm_plot_link(res, "diagnosisCD")
 }
+\author{
+Joaquín Martínez-Minaya
+}

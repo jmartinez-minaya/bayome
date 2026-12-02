@@ -14,6 +14,10 @@
 #' joint occurrence-abundance link, the information sharing across features
 #' and the selection rules are new.
 #'
+#' bayome was developed during a research stay with the Golden Lab
+#' (<https://hsph.harvard.edu/research/golden-group/>) at the Harvard
+#' T.H. Chan School of Public Health.
+#'
 #' @references
 #' Nickols WA, Kuntz T, Shen J, Maharjan S, Mallick H, Franzosa EA,
 #' Thompson KN, Nearing JT, Huttenhower C (2026). MaAsLin 3: refining and

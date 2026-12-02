@@ -89,12 +89,33 @@ test_that("parts that cannot be fitted get a reason", {
   expect_match(r$error[r$feature == "taxon3" & r$model == "abundance"], "Too few")
   expect_true(is.na(r$error[r$feature == "taxon3" & r$model == "prevalence"]))
 
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, min_nonzero_abundance = 2,
+                      verbosity = "quiet"), "min_nonzero_abundance")
+
   # with fewer than two features left, nothing is fitted and every row says why
   f1 <- bayome(s$counts[, 1, drop = FALSE], s$meta, formula = ~ diagnosis,
                normalization = "NONE", verbosity = "quiet")
   expect_equal(nrow(f1$results), 2)
   expect_true(all(!is.na(f1$results$error)))
   expect_true(all(grepl("Fewer than two", f1$results$error)))
+})
+
+test_that("sparse features keep their abundance part in the shared models only", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 6)
+  s$counts[-(1:4), 3] <- 0     # four non-zero samples, fewer than p + 1 = 5 columns + 1
+  form <- ~ diagnosis + age + stage
+  set.seed(1)
+  f4 <- bayome(s$counts, s$meta, formula = form, verbosity = "quiet")
+  f0 <- bayome(s$counts, s$meta, formula = form, model_type = "0", verbosity = "quiet")
+  ab <- function(f) f$results[f$results$feature == "taxon3" & f$results$model == "abundance", ]
+  expect_true(all(is.na(ab(f4)$error)))
+  expect_true(all(is.finite(ab(f4)$coef) & is.finite(ab(f4)$lfsr)))
+  # few data: wide intervals
+  wide <- ab(f4)$upper_95 - ab(f4)$lower_95
+  other <- f4$results[f4$results$feature == "taxon4" & f4$results$model == "abundance", ]
+  expect_true(all(wide > other$upper_95 - other$lower_95))
+  expect_true(all(grepl("Too few", ab(f0)$error)))
 })
 
 test_that("unsupported arguments warn", {

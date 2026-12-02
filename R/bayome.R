@@ -32,6 +32,16 @@
 #'   `"diagnosis,nonIBD"` or `c("diagnosis,nonIBD", "site,A")`.
 #' @param min_abundance,min_prevalence,max_prevalence,zero_threshold,min_variance
 #'   Feature filtering thresholds, as in `maaslin3()`.
+#' @param min_nonzero_abundance Minimum number of non-zero samples for a
+#'   feature to get an abundance part (default 3; at least 3, so that the t
+#'   correction has more than 2 degrees of freedom). In model types `"I"` to
+#'   `"V"` a feature with fewer non-zero samples than columns of the design
+#'   is still fitted: its abundance effects borrow from the priors, the
+#'   pooled effects and, in types `"IV"` and `"V"`, its prevalence effect, and
+#'   their intervals are correspondingly wide. Model type `"0"` shares
+#'   nothing, so it needs at least `p + 3` non-zero samples (`p`: columns of
+#'   the design; `p + 1` with `residual_t = FALSE`). The prevalence part only
+#'   needs both presences and absences.
 #' @param max_significance Threshold on `qval_individual` / `qval_joint` for
 #'   `significant_results.tsv`.
 #' @param normalization,transform Pre-processing, as in `maaslin3()`.
@@ -158,6 +168,7 @@
 #' extending generalized multivariable linear models for meta-omic
 #' association discovery. Nature Methods, 23, 554-564.
 #' \doi{10.1038/s41592-025-02923-9}
+#' @author Joaquín Martínez-Minaya
 #' @export
 bayome <- function(input_data,
                    input_metadata = NULL,
@@ -174,6 +185,7 @@ bayome <- function(input_data,
                    max_prevalence = 1.01,
                    zero_threshold = 0,
                    min_variance = 0,
+                   min_nonzero_abundance = 3,
                    max_significance = 0.1,
                    normalization = c("TSS", "CLR", "NONE"),
                    transform = c("LOG", "PLOG", "NONE"),
@@ -208,6 +220,10 @@ bayome <- function(input_data,
   int_strategy <- match.arg(int_strategy)
   if (!is.logical(residual_t) || length(residual_t) != 1 || is.na(residual_t)) {
     stop("`residual_t` must be TRUE or FALSE.", call. = FALSE)
+  }
+  if (!is.numeric(min_nonzero_abundance) || length(min_nonzero_abundance) != 1 ||
+      is.na(min_nonzero_abundance) || min_nonzero_abundance < 3) {
+    stop("`min_nonzero_abundance` must be a number of at least 3.", call. = FALSE)
   }
   if (!inherits(prior, "bm_prior")) {
     stop("`prior` must be created with bm_prior().", call. = FALSE)
@@ -267,9 +283,17 @@ bayome <- function(input_data,
   info <- design$coef_info
   exposure_cols <- info$column[info$metadata %in% exposure]
 
-  # Parts that cannot be fitted for a feature. Model type 0 needs
-  # nu_j = n_nz - p > 2 for its t correction.
-  min_nz <- ncol(design$X) + if (model_type == "0" && residual_t) 3 else 1
+  # Parts that cannot be fitted for a feature. In model types I-V the
+  # abundance effects of a feature with few non-zero samples are informed by
+  # the priors, the pooled effects, its prevalence effect (lambda) and the
+  # moderated residual variance, so `min_nonzero_abundance` is enough.
+  # Model type 0 shares nothing: each feature needs more samples than
+  # columns of the design, and nu_j = n_nz - p > 2 for its t correction.
+  min_nz <- if (model_type == "0") {
+    max(min_nonzero_abundance, ncol(design$X) + if (residual_t) 3 else 1)
+  } else {
+    min_nonzero_abundance
+  }
   skip_reason <- function(y, part) {
     n_nz <- sum(!is.na(y))
     if (part == "prevalence") {
@@ -356,7 +380,8 @@ bayome <- function(input_data,
         output = output, formula = formula,
         min_abundance = min_abundance, min_prevalence = min_prevalence,
         max_prevalence = max_prevalence, zero_threshold = zero_threshold,
-        min_variance = min_variance, max_significance = max_significance,
+        min_variance = min_variance, min_nonzero_abundance = min_nonzero_abundance,
+        max_significance = max_significance,
         normalization = normalization, transform = transform,
         standardize = standardize, prior = prior, model_type = model_type,
         exposure = exposure, int_strategy = int_strategy, residual_t = residual_t,

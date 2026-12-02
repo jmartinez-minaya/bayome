@@ -20,6 +20,7 @@ bayome(
   max_prevalence = 1.01,
   zero_threshold = 0,
   min_variance = 0,
+  min_nonzero_abundance = 3,
   max_significance = 0.1,
   normalization = c("TSS", "CLR", "NONE"),
   transform = c("LOG", "PLOG", "NONE"),
@@ -59,6 +60,17 @@ given.}
 \code{"diagnosis,nonIBD"} or \code{c("diagnosis,nonIBD", "site,A")}.}
 
 \item{min_abundance, min_prevalence, max_prevalence, zero_threshold, min_variance}{Feature filtering thresholds, as in \code{maaslin3()}.}
+
+\item{min_nonzero_abundance}{Minimum number of non-zero samples for a
+feature to get an abundance part (default 3; at least 3, so that the t
+correction has more than 2 degrees of freedom). In model types \code{"I"} to
+\code{"V"} a feature with fewer non-zero samples than columns of the design
+is still fitted: its abundance effects borrow from the priors, the
+pooled effects and, in types \code{"IV"} and \code{"V"}, its prevalence effect, and
+their intervals are correspondingly wide. Model type \code{"0"} shares
+nothing, so it needs at least \code{p + 3} non-zero samples (\code{p}: columns of
+the design; \code{p + 1} with \code{residual_t = FALSE}). The prevalence part only
+needs both presences and absences.}
 
 \item{max_significance}{Threshold on \code{qval_individual} / \code{qval_joint} for
 \code{significant_results.tsv}.}
@@ -223,4 +235,7 @@ Thompson KN, Nearing JT, Huttenhower C (2026). MaAsLin 3: refining and
 extending generalized multivariable linear models for meta-omic
 association discovery. Nature Methods, 23, 554-564.
 \doi{10.1038/s41592-025-02923-9}
+}
+\author{
+Joaquín Martínez-Minaya
 }
