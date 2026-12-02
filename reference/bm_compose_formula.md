@@ -27,11 +27,15 @@ bm_compose_formula(
 
 A one-sided formula.
 
+## Author
+
+Joaquín Martínez-Minaya
+
 ## Examples
 
 ``` r
 bm_compose_formula(fixed_effects = c("diagnosis", "age"),
                    random_effects = "subject")
 #> ~diagnosis + age + (1 | subject)
-#> <environment: 0x5fbabe01c0f8>
+#> <environment: 0x61bfc97d5e40>
 ```

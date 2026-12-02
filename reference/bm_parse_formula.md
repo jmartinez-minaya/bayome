@@ -27,6 +27,10 @@ vector of fixed-effect term labels), `intercept` (logical), `group`,
 (a data frame with one row per random-effect term, with columns `group`
 and `slope`; `slope` is `NA` for a random intercept).
 
+## Author
+
+Joaquín Martínez-Minaya
+
 ## Examples
 
 ``` r

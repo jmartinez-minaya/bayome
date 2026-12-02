@@ -88,6 +88,10 @@ passed to INLA's `f()`), `fixed` (prior precisions for the `prevalence`
 and `abundance` parts and for the unpooled per-feature effects,
 `adjustment`) and `residual` (`NULL` or `c(d0 = , s0_2 = )`).
 
+## Author
+
+Joaquín Martínez-Minaya
+
 ## Examples
 
 ``` r

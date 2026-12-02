@@ -66,6 +66,7 @@ function name. Bayesian settings are optional extras.</p>
 <span>  max_prevalence <span class="op">=</span> <span class="fl">1.01</span>,</span>
 <span>  zero_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  min_variance <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  min_nonzero_abundance <span class="op">=</span> <span class="fl">3</span>,</span>
 <span>  max_significance <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  normalization <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"TSS"</span>, <span class="st">"CLR"</span>, <span class="st">"NONE"</span><span class="op">)</span>,</span>
 <span>  transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"LOG"</span>, <span class="st">"PLOG"</span>, <span class="st">"NONE"</span><span class="op">)</span>,</span>
@@ -122,6 +123,19 @@ given.</p></dd>
 
 <dt id="arg-min-abundance-min-prevalence-max-prevalence-zero-threshold-min-variance">min_abundance, min_prevalence, max_prevalence, zero_threshold, min_variance<a class="anchor" aria-label="anchor" href="#arg-min-abundance-min-prevalence-max-prevalence-zero-threshold-min-variance"></a></dt>
 <dd><p>Feature filtering thresholds, as in <code>maaslin3()</code>.</p></dd>
+
+
+<dt id="arg-min-nonzero-abundance">min_nonzero_abundance<a class="anchor" aria-label="anchor" href="#arg-min-nonzero-abundance"></a></dt>
+<dd><p>Minimum number of non-zero samples for a
+feature to get an abundance part (default 3; at least 3, so that the t
+correction has more than 2 degrees of freedom). In model types <code>"I"</code> to
+<code>"V"</code> a feature with fewer non-zero samples than columns of the design
+is still fitted: its abundance effects borrow from the priors, the
+pooled effects and, in types <code>"IV"</code> and <code>"V"</code>, its prevalence effect, and
+their intervals are correspondingly wide. Model type <code>"0"</code> shares
+nothing, so it needs at least <code>p + 3</code> non-zero samples (<code>p</code>: columns of
+the design; <code>p + 1</code> with <code>residual_t = FALSE</code>). The prevalence part only
+needs both presences and absences.</p></dd>
 
 
 <dt id="arg-max-significance">max_significance<a class="anchor" aria-label="anchor" href="#arg-max-significance"></a></dt>
@@ -304,6 +318,10 @@ Thompson KN, Nearing JT, Huttenhower C (2026). MaAsLin 3: refining and
 extending generalized multivariable linear models for meta-omic
 association discovery. Nature Methods, 23, 554-564.
 <a href="https://doi.org/10.1038/s41592-025-02923-9" class="external-link">doi:10.1038/s41592-025-02923-9</a></p>
+    </div>
+    <div class="section level2">
+    <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
+    <p>Joaquín Martínez-Minaya</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

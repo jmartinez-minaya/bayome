@@ -23,6 +23,7 @@ bayome(
   max_prevalence = 1.01,
   zero_threshold = 0,
   min_variance = 0,
+  min_nonzero_abundance = 3,
   max_significance = 0.1,
   normalization = c("TSS", "CLR", "NONE"),
   transform = c("LOG", "PLOG", "NONE"),
@@ -80,6 +81,19 @@ bayome(
   min_variance:
 
   Feature filtering thresholds, as in `maaslin3()`.
+
+- min_nonzero_abundance:
+
+  Minimum number of non-zero samples for a feature to get an abundance
+  part (default 3; at least 3, so that the t correction has more than 2
+  degrees of freedom). In model types `"I"` to `"V"` a feature with
+  fewer non-zero samples than columns of the design is still fitted: its
+  abundance effects borrow from the priors, the pooled effects and, in
+  types `"IV"` and `"V"`, its prevalence effect, and their intervals are
+  correspondingly wide. Model type `"0"` shares nothing, so it needs at
+  least `p + 3` non-zero samples (`p`: columns of the design; `p + 1`
+  with `residual_t = FALSE`). The prevalence part only needs both
+  presences and absences.
 
 - max_significance:
 
@@ -279,3 +293,7 @@ Thompson KN, Nearing JT, Huttenhower C (2026). MaAsLin 3: refining and
 extending generalized multivariable linear models for meta-omic
 association discovery. Nature Methods, 23, 554-564.
 [doi:10.1038/s41592-025-02923-9](https://doi.org/10.1038/s41592-025-02923-9)
+
+## Author
+
+Joaquín Martínez-Minaya

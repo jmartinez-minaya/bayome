@@ -107,6 +107,10 @@ return two plots combined with patchwork.
 Features are ranked by `qval_joint` when available, otherwise by their
 smallest `qval_individual`. Rows with an `error` are left out.
 
+## Author
+
+Joaquín Martínez-Minaya
+
 ## Examples
 
 ``` r

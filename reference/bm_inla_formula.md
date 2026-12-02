@@ -37,6 +37,10 @@ formula, whose environment holds the hyperprior lists), `data` (the
 metadata with the added index columns), `parsed` (the `bm_formula`) and
 `terms` (a data frame describing each term).
 
+## Author
+
+Joaquín Martínez-Minaya
+
 ## Examples
 
 ``` r
@@ -46,5 +50,5 @@ meta <- data.frame(diagnosis = factor(c("CD", "UC", "nonIBD", "CD")),
 m <- bm_inla_formula(~ diagnosis + age + (1 | subject), meta)
 m$formula
 #> y ~ 1 + diagnosis + age + f(.bm_re_subject, model = "iid", hyper = .bm_hyper$random)
-#> <environment: 0x5fbabe19f0a8>
+#> <environment: 0x61bfc67fde58>
 ```

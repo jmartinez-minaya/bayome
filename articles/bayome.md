@@ -134,7 +134,7 @@ changes:
 
 fit$lambda
 #> groupcase 
-#> 0.3475908
+#> 0.3461993
 ```
 
 A positive `lambda` means that taxa that become less frequent in cases
@@ -157,9 +157,9 @@ table(res$error[res$name == "groupcase"], useNA = "ifany")
 #> Feature present in all samples: prevalence model not fitted 
 #>                                                           1 
 #>            Too few non-zero samples for the abundance model 
-#>                                                           3 
+#>                                                           1 
 #>                                                        <NA> 
-#>                                                         194
+#>                                                         196
 ```
 
 **Residual variances.** They are estimated by variational updates
@@ -175,13 +175,13 @@ vb[c("iterations", "last_change", "d0", "s02")]
 #> [1] 3
 #> 
 #> $last_change
-#> [1] 0.003714701
+#> [1] 0.003912148
 #> 
 #> $d0
-#> [1] 25.04314
+#> [1] 26.57387
 #> 
 #> $s02
-#> [1] 1.379082
+#> [1] 1.412062
 ```
 
 **Hyperparameters.** The spread of the pooled effects (as precisions)
@@ -192,10 +192,10 @@ pooled almost to their common value:
 
 fit$fits$joint$summary.hyperpar[, c("mean", "0.025quant", "0.975quant")]
 #>                                   mean 0.025quant   0.975quant
-#> Precision for eA_groupcase  36.2021839  4.1982482  180.1729915
-#> Precision for gP_age       619.8571657 17.1605079 4126.2071058
-#> Precision for gA_age        21.7199613 10.1271719   42.9336215
-#> Beta for dPc_groupcase       0.3601449  0.2221935    0.5107503
+#> Precision for eA_groupcase  38.2229960  4.3251341  193.1904610
+#> Precision for gP_age       651.4919518 16.9801678 4351.7487201
+#> Precision for gA_age        22.4495319 10.2956501   44.9594919
+#> Beta for dPc_groupcase       0.3586234  0.2211119    0.5086591
 ```
 
 ## 4. Read and plot the results
@@ -222,31 +222,31 @@ sel[order(sel$model, sel$qval_individual),
     c("feature", "model", "coef", "lower_95", "upper_95", "lfsr",
       "qval_individual", "N_not_zero")]
 #>      feature      model      coef   lower_95   upper_95         lfsr
-#> 2  taxon_009  abundance -1.680637 -2.3488943 -1.0123793 4.586240e-05
-#> 3  taxon_015  abundance  1.111297  0.4368468  1.7857470 3.920339e-05
-#> 4  taxon_012  abundance  1.075169  0.3895575  1.7607803 7.052085e-05
-#> 11 taxon_004  abundance -1.294347 -1.9209145 -0.6677793 1.222161e-03
-#> 12 taxon_006  abundance -1.342007 -2.0077017 -0.6763121 1.326111e-03
-#> 1  taxon_015 prevalence  3.252731  1.7633509  4.7421103 9.325244e-06
-#> 5  taxon_007 prevalence -2.416489 -3.7469034 -1.0860752 1.854497e-04
-#> 6  taxon_009 prevalence -3.025081 -4.6799344 -1.3702280 1.699488e-04
-#> 7  taxon_011 prevalence  2.503221  1.1623637  3.8440793 1.265914e-04
-#> 8  taxon_012 prevalence  2.982278  1.2929458  4.6716105 2.700474e-04
-#> 9  taxon_004 prevalence -2.282779 -3.5966655 -0.9688934 3.304668e-04
-#> 10 taxon_005 prevalence -3.227885 -5.1498269 -1.3059431 4.978433e-04
+#> 2  taxon_009  abundance -1.671426 -2.3392256 -1.0036272 5.531974e-05
+#> 3  taxon_012  abundance  1.067666  0.3833392  1.7519925 6.336783e-05
+#> 4  taxon_015  abundance  1.099084  0.4250232  1.7731438 3.736120e-05
+#> 11 taxon_004  abundance -1.286222 -1.9126151 -0.6598297 1.444854e-03
+#> 12 taxon_006  abundance -1.337556 -2.0011652 -0.6739467 1.471569e-03
+#> 1  taxon_015 prevalence  3.243200  1.7532112  4.7331881 9.942554e-06
+#> 5  taxon_007 prevalence -2.416195 -3.7479257 -1.0844649 1.882600e-04
+#> 6  taxon_009 prevalence -3.020446 -4.6768321 -1.3640602 1.757673e-04
+#> 7  taxon_011 prevalence  2.507029  1.1641725  3.8498857 1.265365e-04
+#> 8  taxon_012 prevalence  2.978968  1.2887082  4.6692287 2.758587e-04
+#> 9  taxon_004 prevalence -2.278672 -3.5937458 -0.9635987 3.417725e-04
+#> 10 taxon_005 prevalence -3.221818 -5.1421643 -1.3014708 5.039998e-04
 #>    qval_individual N_not_zero
-#> 2      0.004402791         28
-#> 3      0.004402791         22
-#> 4      0.004513335         28
-#> 11     0.050922678         23
-#> 12     0.050922678         30
-#> 1      0.001827748         22
-#> 5      0.009087037         21
-#> 6      0.009087037         28
-#> 7      0.009087037         20
-#> 8      0.010585860         28
-#> 9      0.010795249         23
-#> 10     0.013939613         11
+#> 2      0.004140032         28
+#> 3      0.004140032         28
+#> 4      0.004140032         22
+#> 11     0.057685506         23
+#> 12     0.057685506         30
+#> 1      0.001948740         22
+#> 5      0.009224739         21
+#> 6      0.009224739         28
+#> 7      0.009224739         20
+#> 8      0.010813660         28
+#> 9      0.011164568         23
+#> 10     0.014111993         11
 ```
 
 The selection is the answer to “which taxa change?”. The ranking by
@@ -257,16 +257,16 @@ taxa can be followed up:
 
 head(grp[order(grp$lfsr), c("feature", "model", "coef", "lfsr")], 10)
 #>      feature      model      coef         lfsr
-#> 1  taxon_015 prevalence  3.252731 9.325244e-06
-#> 3  taxon_015  abundance  1.111297 3.920339e-05
-#> 2  taxon_009  abundance -1.680637 4.586240e-05
-#> 4  taxon_012  abundance  1.075169 7.052085e-05
-#> 7  taxon_011 prevalence  2.503221 1.265914e-04
-#> 6  taxon_009 prevalence -3.025081 1.699488e-04
-#> 5  taxon_007 prevalence -2.416489 1.854497e-04
-#> 8  taxon_012 prevalence  2.982278 2.700474e-04
-#> 9  taxon_004 prevalence -2.282779 3.304668e-04
-#> 10 taxon_005 prevalence -3.227885 4.978433e-04
+#> 1  taxon_015 prevalence  3.243200 9.942554e-06
+#> 4  taxon_015  abundance  1.099084 3.736120e-05
+#> 2  taxon_009  abundance -1.671426 5.531974e-05
+#> 3  taxon_012  abundance  1.067666 6.336783e-05
+#> 7  taxon_011 prevalence  2.507029 1.265365e-04
+#> 6  taxon_009 prevalence -3.020446 1.757673e-04
+#> 5  taxon_007 prevalence -2.416195 1.882600e-04
+#> 8  taxon_012 prevalence  2.978968 2.758587e-04
+#> 9  taxon_004 prevalence -2.278672 3.417725e-04
+#> 10 taxon_005 prevalence -3.221818 5.039998e-04
 ```
 
 **Plots.** Every plot function takes the fit (or its results table) and
@@ -370,19 +370,19 @@ taxa that both fits have:
 cmp <- bm_compare("0" = fit0, IV = fit)
 #> Criteria are compared on the features that all fits have in each part; mlik covers each fit's own data and is not comparable.
 cmp[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
-#>   model       part features       DIC      WAIC      LCPO       dDIC      dWAIC
-#> 1     0 prevalence       98  4329.746  4353.018 0.5560104 95.8632540 108.705275
-#> 2    IV prevalence       98  4233.882  4244.313 0.5413938  0.0000000   0.000000
-#> 3     0  abundance       90  6744.864  6750.887 1.6324224  0.0704528   4.935919
-#> 4    IV  abundance       90  6744.794  6745.951 1.6255738  0.0000000   0.000000
-#> 5     0      total       NA 11074.610 11103.905 0.9286974 95.9337068 113.641194
-#> 6    IV      total       NA 10978.676 10990.264 0.9167703  0.0000000   0.000000
+#>   model       part features       DIC      WAIC      LCPO      dDIC       dWAIC
+#> 1     0 prevalence       98  4329.746  4353.018 0.5560104 95.858767 108.7207446
+#> 2    IV prevalence       98  4233.887  4244.297 0.5413919  0.000000   0.0000000
+#> 3     0  abundance       90  6744.864  6750.887 1.6324224  0.000000   0.4436823
+#> 4    IV  abundance       90  6751.051  6750.443 1.6266221  6.187122   0.0000000
+#> 5     0      total       NA 11074.610 11103.905 0.9286974 89.671646 109.1644269
+#> 6    IV      total       NA 10984.938 10994.740 0.9171320  0.000000   0.0000000
 #>         dLCPO
-#> 1 0.014616632
+#> 1 0.014618545
 #> 2 0.000000000
-#> 3 0.006848567
+#> 3 0.005800274
 #> 4 0.000000000
-#> 5 0.011927088
+#> 5 0.011565388
 #> 6 0.000000000
 ```
 

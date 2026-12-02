@@ -80,6 +80,10 @@ residual variances are fixed at their `"vb"` estimates, so their
 uncertainty is not penalised; this favours model type `"0"`, whose
 variances are not moderated.
 
+## Author
+
+Joaquín Martínez-Minaya
+
 ## Examples
 
 ``` r

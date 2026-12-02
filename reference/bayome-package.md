@@ -22,6 +22,10 @@ output format follow 'MaAsLin3' (MIT license); the Bayesian models, the
 joint occurrence-abundance link, the information sharing across features
 and the selection rules are new.
 
+bayome was developed during a research stay with the Golden Lab
+(<https://hsph.harvard.edu/research/golden-group/>) at the Harvard T.H.
+Chan School of Public Health.
+
 ## References
 
 Nickols WA, Kuntz T, Shen J, Maharjan S, Mallick H, Franzosa EA,

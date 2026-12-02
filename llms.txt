@@ -360,6 +360,11 @@ Count likelihoods with sequencing depth as an offset
 
 ## Acknowledgements
 
+This R package was developed during Joaquín Martínez-Minaya’s Fulbright
+fellowship at the [Golden
+Lab](https://hsph.harvard.edu/research/golden-group/) (Harvard T.H. Chan
+School of Public Health, Harvard University).
+
 The interface, the pre-processing steps, the two-part structure, the
 median comparison and the output format follow
 [MaAsLin3](https://github.com/biobakery/maaslin3) (Nickols, Nearing et
