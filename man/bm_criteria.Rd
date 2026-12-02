@@ -76,3 +76,6 @@ bm_criteria(fit4)
 bm_compare("0" = fit0, IV = fit4)
 }
 }
+\author{
+Joaquín Martínez-Minaya
+}

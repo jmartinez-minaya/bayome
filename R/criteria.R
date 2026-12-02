@@ -57,6 +57,7 @@
 #' bm_criteria(fit4)
 #' bm_compare("0" = fit0, IV = fit4)
 #' }
+#' @author Joaquín Martínez-Minaya
 #' @export
 bm_criteria <- function(fit, by = c("part", "feature")) {
   by <- match.arg(by)

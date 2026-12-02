@@ -31,6 +31,7 @@
 #'
 #' @examples
 #' bm_parse_formula(~ diagnosis + age + ordered(stage) + (1 | subject))
+#' @author Joaquín Martínez-Minaya
 #' @export
 bm_parse_formula <- function(formula) {
   formula <- .bm_as_rhs_formula(formula)
@@ -100,6 +101,7 @@ bm_parse_formula <- function(formula) {
 #' @examples
 #' bm_compose_formula(fixed_effects = c("diagnosis", "age"),
 #'                    random_effects = "subject")
+#' @author Joaquín Martínez-Minaya
 #' @export
 bm_compose_formula <- function(fixed_effects = NULL, random_effects = NULL,
                                group_effects = NULL, ordered_effects = NULL,
@@ -141,6 +143,7 @@ bm_compose_formula <- function(fixed_effects = NULL, random_effects = NULL,
 #'                    subject = c("a", "a", "b", "b"))
 #' m <- bm_inla_formula(~ diagnosis + age + (1 | subject), meta)
 #' m$formula
+#' @author Joaquín Martínez-Minaya
 #' @export
 bm_inla_formula <- function(formula, data, response = "y",
                             prior = bm_prior()) {

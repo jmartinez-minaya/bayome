@@ -77,3 +77,6 @@ Collects the priors used by bayome. Precisions of random effects and of
 bm_prior(random = c(0.5, 0.01))
 bm_prior(residual = c(3, 1))
 }
+\author{
+Joaquín Martínez-Minaya
+}

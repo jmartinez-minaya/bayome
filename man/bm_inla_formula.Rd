@@ -34,3 +34,6 @@ meta <- data.frame(diagnosis = factor(c("CD", "UC", "nonIBD", "CD")),
 m <- bm_inla_formula(~ diagnosis + age + (1 | subject), meta)
 m$formula
 }
+\author{
+Joaquín Martínez-Minaya
+}

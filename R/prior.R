@@ -50,6 +50,7 @@
 #' @examples
 #' bm_prior(random = c(0.5, 0.01))
 #' bm_prior(residual = c(3, 1))
+#' @author Joaquín Martínez-Minaya
 #' @export
 bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
                      strata_log_prec = -10, fixed_sd_prevalence = 2.5,

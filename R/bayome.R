@@ -158,6 +158,7 @@
 #' extending generalized multivariable linear models for meta-omic
 #' association discovery. Nature Methods, 23, 554-564.
 #' \doi{10.1038/s41592-025-02923-9}
+#' @author Joaquín Martínez-Minaya
 #' @export
 bayome <- function(input_data,
                    input_metadata = NULL,

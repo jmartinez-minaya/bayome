@@ -26,3 +26,6 @@ lme4-style random-effect terms.
 \examples{
 bm_parse_formula(~ diagnosis + age + ordered(stage) + (1 | subject))
 }
+\author{
+Joaquín Martínez-Minaya
+}
