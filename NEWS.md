@@ -19,6 +19,11 @@
 * Associations are selected by Benjamini-Hochberg on `2 * lfsr`, separately
   for each coefficient and model part.
 
+* In model types `"I"` to `"V"`, features with few non-zero samples keep
+  their abundance part (`min_nonzero_abundance`, default 3): their effects
+  borrow from the priors, the pooled effects and, with the link, their
+  prevalence effect. Model type `"0"` still needs `p + 3` non-zero samples.
+
 ## Model comparison
 
 * `bm_criteria()` computes DIC, WAIC and LCPO (leave-one-out, from the CPO)
