@@ -21,3 +21,4 @@
 ^\.lintr$
 ^methods$
 ^vignettes/articles$
+^playground$
