@@ -65,392 +65,765 @@
 
     
     
-<p>This vignette walks through a complete analysis with bayome on a
-small simulated study: 40 samples and 100 taxa. Small studies are where
-sharing information across taxa helps most, and the models fit in a few
-seconds, so every step below runs as you read it. Because the data are
-simulated, we also know which taxa truly change, and can check the
-results at the end.</p>
-<p>The workflow has six steps:</p>
+<p>This tutorial walks through a complete analysis with bayome, from
+simulated data to answers. The study is small, as many microbiome
+studies are: 50 samples and 150 taxa. Because the data are simulated, we
+know which taxa truly change, and can check what each model finds.</p>
+<p>The steps are:</p>
 <ol style="list-style-type: decimal">
-<li>state the question and look at the data;</li>
-<li>fit the default model;</li>
-<li>check the fit;</li>
-<li>read and plot the results;</li>
-<li>estimate effect sizes;</li>
-<li>report.</li>
+<li>simulate the data;</li>
+<li>model type 0: nothing shared (MaAsLin3’s model);</li>
+<li>model type I: + moderated residual variances;</li>
+<li>model type II: + pooled adjustment effects;</li>
+<li>model type IV: + pooled exposure effects and the link
+<code>lambda</code>;</li>
+<li>compare the models;</li>
+<li>use the model: answer questions, plots.</li>
 </ol>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jmartinez-minaya.github.io/bayome/">bayome</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
-<h2 id="the-question-and-the-data">1. The question and the data<a class="anchor" aria-label="anchor" href="#the-question-and-the-data"></a>
+<h2 id="simulate-the-data">1. Simulate the data<a class="anchor" aria-label="anchor" href="#simulate-the-data"></a>
 </h2>
-<p>The study compares 20 cases with 20 controls. The question is
-<strong>which taxa differ between cases and controls</strong>, adjusting
-for age.</p>
-<p>We simulate the data from a two-part (hurdle) model, as in real
-microbiome studies: each taxon is present or absent in each sample, and
-when present it has an abundance. Of the 100 taxa, the first 15 change
-with the group, in presence and in abundance and in the same direction
-(9 decrease, 6 increase); about 20% of the taxa have a small age effect.
-Reads are drawn from the abundances with a sequencing depth of about
-20,000.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">simulate_study</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span> <span class="op">=</span> <span class="fl">40</span>, <span class="va">J</span> <span class="op">=</span> <span class="fl">100</span>, <span class="va">n_effect</span> <span class="op">=</span> <span class="fl">15</span>, <span class="va">seed</span> <span class="op">=</span> <span class="fl">2026</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="va">seed</span><span class="op">)</span></span>
-<span>  <span class="va">meta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>    group <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"case"</span><span class="op">)</span>, each <span class="op">=</span> <span class="va">n</span> <span class="op">/</span> <span class="fl">2</span><span class="op">)</span>,</span>
-<span>                   levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"control"</span>, <span class="st">"case"</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>    age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">50</span>, <span class="fl">12</span><span class="op">)</span><span class="op">)</span>,</span>
-<span>    row.names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"S%02d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">group</span> <span class="op">==</span> <span class="st">"case"</span><span class="op">)</span></span>
-<span>  <span class="va">age</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">age</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">p0</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">J</span>, <span class="fl">0.3</span>, <span class="fl">1.5</span><span class="op">)</span>                 <span class="co"># baseline prevalence (logit)</span></span>
-<span>  <span class="va">a0</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">J</span>, <span class="fl">4</span>, <span class="fl">1.5</span><span class="op">)</span>                   <span class="co"># baseline abundance (log)</span></span>
-<span>  <span class="va">sigma</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">J</span>, <span class="fl">0.5</span>, <span class="fl">1</span><span class="op">)</span>                <span class="co"># residual sd</span></span>
-<span>  <span class="va">dir</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">9</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="va">n_effect</span> <span class="op">-</span> <span class="fl">9</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">eff_p</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">dir</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n_effect</span>, <span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">J</span> <span class="op">-</span> <span class="va">n_effect</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">eff_a</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">dir</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n_effect</span>, <span class="fl">0.8</span>, <span class="fl">1.5</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">J</span> <span class="op">-</span> <span class="va">n_effect</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">age_eff</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">J</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">0.2</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">J</span>, <span class="fl">0</span>, <span class="fl">0.4</span><span class="op">)</span>, <span class="fl">0</span><span class="op">)</span></span>
-<span>  <span class="va">present</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">J</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span></span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="va">p0</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">+</span> <span class="va">eff_p</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">*</span> <span class="va">x</span> <span class="op">+</span> <span class="va">age_eff</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">*</span> <span class="va">age</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">logab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">J</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span></span>
-<span>    <span class="va">a0</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">+</span> <span class="va">eff_a</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">*</span> <span class="va">x</span> <span class="op">+</span> <span class="va">age_eff</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">*</span> <span class="va">age</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0</span>, <span class="va">sigma</span><span class="op">[</span><span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">w</span> <span class="op">&lt;-</span> <span class="va">present</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">logab</span><span class="op">)</span></span>
-<span>  <span class="va">depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">20000</span><span class="op">)</span>, <span class="fl">0.3</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">n</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Multinom.html" class="external-link">rmultinom</a></span><span class="op">(</span><span class="fl">1</span>, <span class="va">depth</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>, <span class="va">w</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">w</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/dimnames.html" class="external-link">dimnames</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">meta</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"taxon_%03d"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">J</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="va">truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>feature <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span>, prevalence <span class="op">=</span> <span class="va">eff_p</span>,</span>
-<span>                      abundance <span class="op">=</span> <span class="va">eff_a</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>   <span class="co"># log2 scale, as bayome</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>counts <span class="op">=</span> <span class="va">counts</span>, meta <span class="op">=</span> <span class="va">meta</span>, truth <span class="op">=</span> <span class="va">truth</span><span class="op">)</span></span>
-<span><span class="op">}</span></span>
-<span></span>
-<span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu">simulate_study</span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">counts</span></span>
-<span><span class="va">meta</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">meta</span></span>
-<span><span class="va">counts</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span></span>
-<span><span class="co">#&gt;     taxon_001 taxon_002 taxon_003 taxon_004 taxon_005</span></span>
-<span><span class="co">#&gt; S01         0         0         0         9      1583</span></span>
-<span><span class="co">#&gt; S02         0       109         0        14      1299</span></span>
-<span><span class="co">#&gt; S03         0        60         0        51         0</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">meta</span><span class="op">)</span></span>
-<span><span class="co">#&gt;       group age</span></span>
-<span><span class="co">#&gt; S01 control  56</span></span>
-<span><span class="co">#&gt; S02 control  37</span></span>
-<span><span class="co">#&gt; S03 control  52</span></span>
-<span><span class="co">#&gt; S04 control  49</span></span>
-<span><span class="co">#&gt; S05 control  42</span></span>
-<span><span class="co">#&gt; S06 control  20</span></span></code></pre></div>
-<p>Before fitting anything, look at how much information each taxon has.
-Many taxa are present in only a few samples: for them, a model per taxon
-has little to work with.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">n_present</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">counts</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">n_present</span><span class="op">)</span></span>
-<span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
-<span><span class="co">#&gt;    1.00   11.75   21.50   21.11   31.25   40.00</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">n_present</span>, breaks <span class="op">=</span> <span class="fl">20</span>, main <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>     xlab <span class="op">=</span> <span class="st">"Samples where the taxon is present (of 40)"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="bayome_files/figure-html/explore-1.png" class="r-plt" alt="" width="672"></p>
-</div>
-<div class="section level2">
-<h2 id="fit-the-default-model">2. Fit the default model<a class="anchor" aria-label="anchor" href="#fit-the-default-model"></a>
-</h2>
-<p>The call follows MaAsLin3. <code>exposure</code> names the variable
-of interest; the other covariates (here <code>age</code>) are adjustment
-covariates. Continuous covariates are standardised, abundances are
-normalised (TSS) and log2-transformed, as in MaAsLin3.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, output <span class="op">=</span> <span class="cn">NULL</span>, formula <span class="op">=</span> <span class="op">~</span> <span class="va">group</span> <span class="op">+</span> <span class="va">age</span>,</span>
-<span>              exposure <span class="op">=</span> <span class="st">"group"</span>, save_models <span class="op">=</span> <span class="cn">TRUE</span>, verbosity <span class="op">=</span> <span class="st">"quiet"</span><span class="op">)</span></span>
-<span><span class="va">fit</span></span>
-<span><span class="co">#&gt; &lt;bayome&gt;</span></span>
-<span><span class="co">#&gt;   40 samples, 99 features, formula: ~group + age</span></span>
-<span><span class="co">#&gt;   prevalence 7 associations with qval_individual &lt;= 0.1</span></span>
-<span><span class="co">#&gt;   abundance  5 associations with qval_individual &lt;= 0.1</span></span></code></pre></div>
-<p>The default model, <code>model_type = "IV"</code>, fits all taxa and
-both parts in one INLA model and shares information in four ways:</p>
+<p>The study has a continuous exposure (an inflammation score, for
+example) and four adjustment covariates: age, sex, body mass index (BMI)
+and recent antibiotic use. Each taxon is present or absent in each
+sample (prevalence) and, when present, has an abundance.</p>
 <ul>
-<li>the residual variances of the abundance part are moderated across
-taxa, as in limma;</li>
-<li>the age effects are pooled across taxa, around a common effect;</li>
-<li>the group effects on abundance are pooled across taxa;</li>
-<li>the abundance effect of each taxon is linked to its prevalence
-effect, <code>u_A = lambda * u_P + e</code>, with one
-<code>lambda</code> estimated from all taxa.</li>
+<li>The taxa come in three classes of 50, as in real data: rare (present
+in about 8–23% of the samples), medium (27–60%) and common
+(65–92%).</li>
+<li>20 taxa change with the score (7 rare, 7 medium, 6 common), in
+presence <em>and</em> abundance and in the same direction: 14 decrease
+and 6 increase, as in a dysbiosis (taxa disappear from many samples and,
+where they remain, are less abundant). Effects are per standard
+deviation of the score, because bayome standardises continuous
+covariates.</li>
+<li>The adjustment covariates also affect some taxa: age and sex a
+little, BMI moderately, antibiotics more strongly and mostly downwards.
+An affected taxon changes in the same direction in both parts, with a
+different size in each. BMI is mildly correlated with the score (r ≈
+0.3).</li>
+<li>Rare taxa also tend to be less abundant when present (baseline
+prevalence and abundance correlated, r ≈ 0.5). Sequencing is deep (about
+50,000 reads), so most taxa that are present are detected.</li>
 </ul>
-<p><code>lambda</code> says how much the abundance changes follow the
-prevalence changes:</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">n</span> <span class="op">&lt;-</span> <span class="fl">50</span>                  <span class="co"># samples</span></span>
+<span><span class="va">J</span> <span class="op">&lt;-</span> <span class="fl">150</span>                 <span class="co"># taxa</span></span>
+<span></span>
+<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>                 <span class="co"># the exposure, standardised</span></span>
+<span><span class="va">meta</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  score <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">50</span> <span class="op">+</span> <span class="fl">10</span> <span class="op">*</span> <span class="va">x</span>, <span class="fl">2</span><span class="op">)</span>,                 <span class="co"># as it would be recorded</span></span>
+<span>  age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">50</span>, <span class="fl">12</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  sex <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"female"</span>, <span class="st">"male"</span><span class="op">)</span>, <span class="va">n</span>, <span class="cn">TRUE</span><span class="op">)</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"female"</span>, <span class="st">"male"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  bmi <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">26</span> <span class="op">+</span> <span class="fl">4</span> <span class="op">*</span> <span class="op">(</span><span class="fl">0.3</span> <span class="op">*</span> <span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.3</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span>,</span>
+<span>  antibiotics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">n</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">0.2</span>, <span class="st">"yes"</span>, <span class="st">"no"</span><span class="op">)</span>, levels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"no"</span>, <span class="st">"yes"</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  row.names <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"S%02d"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">n</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">score</span><span class="op">)</span><span class="op">)</span>               <span class="co"># exactly what bayome will use</span></span>
+<span><span class="co"># the adjustment covariates as bayome will use them: continuous ones</span></span>
+<span><span class="co"># standardised, factors as 0/1</span></span>
+<span><span class="va">Z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">age</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>           sex <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">sex</span> <span class="op">==</span> <span class="st">"male"</span><span class="op">)</span>,</span>
+<span>           bmi <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">bmi</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>           antibiotics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">meta</span><span class="op">$</span><span class="va">antibiotics</span> <span class="op">==</span> <span class="st">"yes"</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># baseline of each taxon</span></span>
+<span><span class="va">class</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rare"</span>, <span class="st">"medium"</span>, <span class="st">"common"</span><span class="op">)</span>, each <span class="op">=</span> <span class="fl">50</span><span class="op">)</span></span>
+<span><span class="va">p0</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">50</span>, <span class="op">-</span><span class="fl">2.5</span>, <span class="op">-</span><span class="fl">1.2</span><span class="op">)</span>,         <span class="co"># prevalence (logit): rare,</span></span>
+<span>        <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">50</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fl">0.4</span><span class="op">)</span>,            <span class="co">#                     medium,</span></span>
+<span>        <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">50</span>, <span class="fl">0.6</span>, <span class="fl">2.5</span><span class="op">)</span><span class="op">)</span>           <span class="co">#                     common</span></span>
+<span><span class="co"># abundance (natural log scale), correlated with the prevalence (r ~ 0.5)</span></span>
+<span><span class="va">a0</span> <span class="op">&lt;-</span> <span class="fl">5</span> <span class="op">+</span> <span class="fl">0.5</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="va">p0</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fl">0.5</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">J</span><span class="op">)</span></span>
+<span><span class="va">sigma</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">J</span>, <span class="fl">0.4</span>, <span class="fl">0.8</span><span class="op">)</span>            <span class="co"># residual sd of the abundance</span></span>
+<span></span>
+<span><span class="co"># score effects, per sd of the score: 20 taxa, 14 down and 6 up</span></span>
+<span><span class="va">affected</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">class</span> <span class="op">==</span> <span class="st">"rare"</span><span class="op">)</span>, <span class="fl">7</span><span class="op">)</span>,</span>
+<span>              <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">class</span> <span class="op">==</span> <span class="st">"medium"</span><span class="op">)</span>, <span class="fl">7</span><span class="op">)</span>,</span>
+<span>              <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">class</span> <span class="op">==</span> <span class="st">"common"</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">direction</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">14</span>, <span class="fl">6</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">eff_prev</span> <span class="op">&lt;-</span> <span class="va">eff_abun</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="va">J</span><span class="op">)</span></span>
+<span><span class="va">eff_prev</span><span class="op">[</span><span class="va">affected</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">direction</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">0.8</span>, <span class="fl">1.4</span><span class="op">)</span>    <span class="co"># log-odds</span></span>
+<span><span class="va">eff_abun</span><span class="op">[</span><span class="va">affected</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">direction</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">0.5</span>, <span class="fl">1.0</span><span class="op">)</span>    <span class="co"># log</span></span>
+<span></span>
+<span><span class="co"># adjustment effects (J x 4 in each part): the share of taxa affected and a</span></span>
+<span><span class="co"># common effect u per taxon, scaled differently in each part</span></span>
+<span><span class="va">eff_adj_prev</span> <span class="op">&lt;-</span> <span class="va">eff_adj_abun</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">J</span>, <span class="fl">4</span>, dimnames <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="cn">NULL</span>, <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">Z</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">adj_spec</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>age <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>share <span class="op">=</span> <span class="fl">0.2</span>, mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span>,</span>
+<span>                 sex <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>share <span class="op">=</span> <span class="fl">0.15</span>, mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">0.3</span><span class="op">)</span>,</span>
+<span>                 bmi <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>share <span class="op">=</span> <span class="fl">0.2</span>, mean <span class="op">=</span> <span class="fl">0</span>, sd <span class="op">=</span> <span class="fl">0.4</span><span class="op">)</span>,</span>
+<span>                 antibiotics <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>share <span class="op">=</span> <span class="fl">0.3</span>, mean <span class="op">=</span> <span class="op">-</span><span class="fl">0.8</span>, sd <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">v</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">adj_spec</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">sp</span> <span class="op">&lt;-</span> <span class="va">adj_spec</span><span class="op">[[</span><span class="va">v</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">hit</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="va">J</span><span class="op">)</span> <span class="op">&lt;</span> <span class="va">sp</span><span class="op">[[</span><span class="st">"share"</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">u</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">J</span>, <span class="va">sp</span><span class="op">[[</span><span class="st">"mean"</span><span class="op">]</span><span class="op">]</span>, <span class="va">sp</span><span class="op">[[</span><span class="st">"sd"</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
+<span>  <span class="va">eff_adj_prev</span><span class="op">[</span><span class="va">hit</span>, <span class="va">v</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">u</span><span class="op">[</span><span class="va">hit</span><span class="op">]</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">hit</span><span class="op">)</span>, <span class="fl">0.7</span>, <span class="fl">1.3</span><span class="op">)</span>    <span class="co"># log-odds</span></span>
+<span>  <span class="va">eff_adj_abun</span><span class="op">[</span><span class="va">hit</span>, <span class="va">v</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="va">u</span><span class="op">[</span><span class="va">hit</span><span class="op">]</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">hit</span><span class="op">)</span>, <span class="fl">0.4</span>, <span class="fl">0.9</span><span class="op">)</span>    <span class="co"># log</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">adj_prev</span> <span class="op">&lt;-</span> <span class="va">Z</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">eff_adj_prev</span><span class="op">)</span>      <span class="co"># n x J: effect of the covariates, prevalence</span></span>
+<span><span class="va">adj_abun</span> <span class="op">&lt;-</span> <span class="va">Z</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="va">eff_adj_abun</span><span class="op">)</span>      <span class="co">#                                  abundance</span></span>
+<span></span>
+<span><span class="co"># presence, abundance where present, and reads</span></span>
+<span><span class="va">present</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">J</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="va">p0</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">+</span> <span class="va">eff_prev</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">*</span> <span class="va">x</span> <span class="op">+</span> <span class="va">adj_prev</span><span class="op">[</span>, <span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">log_abun</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">J</span>, <span class="kw">function</span><span class="op">(</span><span class="va">j</span><span class="op">)</span> <span class="va">a0</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">+</span> <span class="va">eff_abun</span><span class="op">[</span><span class="va">j</span><span class="op">]</span> <span class="op">*</span> <span class="va">x</span> <span class="op">+</span> <span class="va">adj_abun</span><span class="op">[</span>, <span class="va">j</span><span class="op">]</span> <span class="op">+</span></span>
+<span>                     <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fl">0</span>, <span class="va">sigma</span><span class="op">[</span><span class="va">j</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">weights</span> <span class="op">&lt;-</span> <span class="va">present</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">log_abun</span><span class="op">)</span></span>
+<span><span class="va">depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">50000</span><span class="op">)</span>, <span class="fl">0.2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">counts</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="va">n</span>, <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Multinom.html" class="external-link">rmultinom</a></span><span class="op">(</span><span class="fl">1</span>, <span class="va">depth</span><span class="op">[</span><span class="va">i</span><span class="op">]</span>, <span class="va">weights</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">weights</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dimnames.html" class="external-link">dimnames</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">meta</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"taxon_%03d"</span>, <span class="fl">1</span><span class="op">:</span><span class="va">J</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># the truth, on the scales bayome reports (abundance in log2)</span></span>
+<span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>feature <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">colnames</a></span><span class="op">(</span><span class="va">counts</span><span class="op">)</span>, class <span class="op">=</span> <span class="va">class</span>,</span>
+<span>                    prevalence <span class="op">=</span> <span class="va">eff_prev</span>, abundance <span class="op">=</span> <span class="va">eff_abun</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>A first look: how much information does each taxon have? Many taxa
+are present in only a few samples.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">counts</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">6</span><span class="op">]</span></span>
+<span><span class="co">#&gt;     taxon_001 taxon_002 taxon_003 taxon_004 taxon_005 taxon_006</span></span>
+<span><span class="co">#&gt; S01         0         0         0        19         0       173</span></span>
+<span><span class="co">#&gt; S02         0         0        91         0       456         0</span></span>
+<span><span class="co">#&gt; S03         0         0         0         0         0       284</span></span>
+<span><span class="co">#&gt; S04         0         0         0         0         0         0</span></span>
+<span><span class="co">#&gt; S05         0         0         0        15         0         0</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">meta</span><span class="op">)</span></span>
+<span><span class="co">#&gt;     score age    sex  bmi antibiotics</span></span>
+<span><span class="co">#&gt; S01 41.26  55   male 27.7          no</span></span>
+<span><span class="co">#&gt; S02 51.00  43   male 25.8         yes</span></span>
+<span><span class="co">#&gt; S03 38.74  54 female 24.5          no</span></span>
+<span><span class="co">#&gt; S04 67.98  36   male 25.6          no</span></span>
+<span><span class="co">#&gt; S05 52.76  67   male 25.1          no</span></span>
+<span><span class="co">#&gt; S06 38.92  74   male 24.9          no</span></span>
+<span><span class="va">n_present</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">counts</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">n_present</span>, <span class="va">class</span>, <span class="va">summary</span><span class="op">)</span></span>
+<span><span class="co">#&gt; $common</span></span>
+<span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
+<span><span class="co">#&gt;   24.00   37.00   40.50   39.68   43.00   47.00 </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $medium</span></span>
+<span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
+<span><span class="co">#&gt;    9.00   16.00   20.00   20.26   24.75   32.00 </span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $rare</span></span>
+<span><span class="co">#&gt;    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
+<span><span class="co">#&gt;    2.00    5.00    8.00    8.26   10.75   21.00</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/hist.html" class="external-link">hist</a></span><span class="op">(</span><span class="va">n_present</span>, breaks <span class="op">=</span> <span class="fl">30</span>, main <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>     xlab <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"Samples where the taxon is present (of %d)"</span>, <span class="va">n</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/explore-1.png" class="r-plt" alt="" width="672"></p>
+<p>The model formula, used by every model below, has the exposure first,
+then the adjustment covariates. The call follows MaAsLin3:
+<code>exposure</code> names the variable of interest; continuous
+covariates are standardised, abundances are normalised (TSS) and
+log2-transformed.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">model_formula</span> <span class="op">&lt;-</span> <span class="op">~</span> <span class="va">score</span> <span class="op">+</span> <span class="va">age</span> <span class="op">+</span> <span class="va">sex</span> <span class="op">+</span> <span class="va">bmi</span> <span class="op">+</span> <span class="va">antibiotics</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="model-type-0-nothing-shared">2. Model type 0: nothing shared<a class="anchor" aria-label="anchor" href="#model-type-0-nothing-shared"></a>
+</h2>
+<p>One model per taxon, as in MaAsLin3, fitted the Bayesian way: all
+taxa are in one INLA call, but they share nothing. Each taxon estimates
+its own effects and its own residual variance.
+<code>save_models = TRUE</code> keeps the INLA fit, needed later to
+compare the models.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span><span class="op">$</span><span class="va">lambda</span></span>
-<span><span class="co">#&gt; groupcase </span></span>
-<span><span class="co">#&gt; 0.3461993</span></span></code></pre></div>
-<p>A positive <code>lambda</code> means that taxa that become less
-frequent in cases also tend to become less abundant when present. A
-taxon with few non-zero samples then borrows its abundance effect from
-its prevalence effect.</p>
-</div>
-<div class="section level2">
-<h2 id="check-the-fit">3. Check the fit<a class="anchor" aria-label="anchor" href="#check-the-fit"></a>
-</h2>
-<p><strong>Taxa that could not be fitted.</strong> A part is skipped
-when it has nothing to learn from: a taxon present in every sample has
-no prevalence model, and a taxon with too few non-zero samples has no
-abundance model. The reason is in the <code>error</code> column:</p>
+<code class="sourceCode R"><span><span class="va">fit0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, output <span class="op">=</span> <span class="cn">NULL</span>, formula <span class="op">=</span> <span class="va">model_formula</span>,</span>
+<span>               exposure <span class="op">=</span> <span class="st">"score"</span>, model_type <span class="op">=</span> <span class="st">"0"</span>,</span>
+<span>               save_models <span class="op">=</span> <span class="cn">TRUE</span>, verbosity <span class="op">=</span> <span class="st">"quiet"</span><span class="op">)</span></span>
+<span><span class="va">fit0</span></span>
+<span><span class="co">#&gt; &lt;bayome&gt;</span></span>
+<span><span class="co">#&gt;   50 samples, 150 features, formula: ~score + age + sex + bmi + antibiotics</span></span>
+<span><span class="co">#&gt;   abundance  24 associations with qval_individual &lt;= 0.1</span></span>
+<span><span class="co">#&gt;   prevalence 8 associations with qval_individual &lt;= 0.1</span></span></code></pre></div>
+<p>There is one row per taxon, coefficient and model part (prevalence or
+abundance). <code>coef</code> is the posterior mean,
+<code>lower_95</code> and <code>upper_95</code> the 95% credible
+interval, <code>lfsr</code> the probability that the sign of the effect
+is wrong, and <code>qval_individual</code> the q-value
+(Benjamini–Hochberg on 2·lfsr, for each coefficient and part). The score
+effects with the smallest <code>lfsr</code>:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="va">fit</span><span class="op">$</span><span class="va">results</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">error</span><span class="op">[</span><span class="va">res</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"groupcase"</span><span class="op">]</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; Feature present in all samples: prevalence model not fitted </span></span>
-<span><span class="co">#&gt;                                                           1 </span></span>
-<span><span class="co">#&gt;            Too few non-zero samples for the abundance model </span></span>
-<span><span class="co">#&gt;                                                           1 </span></span>
-<span><span class="co">#&gt;                                                        &lt;NA&gt; </span></span>
-<span><span class="co">#&gt;                                                         196</span></span></code></pre></div>
-<p><strong>Residual variances.</strong> They are estimated by
-variational updates alternating with INLA. Check that the updates
-converged (largest change below 1%) and how much the variances were
-moderated (<code>d0</code>, in observations):</p>
+<code class="sourceCode R"><span><span class="va">res0</span> <span class="op">&lt;-</span> <span class="va">fit0</span><span class="op">$</span><span class="va">results</span><span class="op">[</span><span class="va">fit0</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"score"</span>, <span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">res0</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">res0</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lower_95"</span>, <span class="st">"upper_95"</span>,</span>
+<span>                              <span class="st">"lfsr"</span>, <span class="st">"qval_individual"</span>, <span class="st">"N_not_zero"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      feature     model       coef   lower_95   upper_95         lfsr</span></span>
+<span><span class="co">#&gt; 1  taxon_150 abundance -1.0638339 -1.2635059 -0.8641618 3.018496e-15</span></span>
+<span><span class="co">#&gt; 4  taxon_121 abundance -0.7477004 -1.0836695 -0.4117313 7.290898e-07</span></span>
+<span><span class="co">#&gt; 3  taxon_060 abundance -1.1880074 -1.4890677 -0.8869471 7.610376e-07</span></span>
+<span><span class="co">#&gt; 5  taxon_123 abundance -0.6569291 -0.9793928 -0.3344655 3.629829e-06</span></span>
+<span><span class="co">#&gt; 7  taxon_079 abundance  1.8965258  1.3540368  2.4390148 7.025615e-06</span></span>
+<span><span class="co">#&gt; 6  taxon_056 abundance -1.0362256 -1.4378446 -0.6346066 7.859479e-06</span></span>
+<span><span class="co">#&gt; 8  taxon_118 abundance -0.8362512 -1.2694034 -0.4030991 9.950746e-06</span></span>
+<span><span class="co">#&gt; 9  taxon_119 abundance  1.3639185  0.8962728  1.8315643 1.593117e-05</span></span>
+<span><span class="co">#&gt; 11 taxon_092 abundance -1.0593167 -1.5861230 -0.5325104 2.800419e-05</span></span>
+<span><span class="co">#&gt; 12 taxon_099 abundance -0.7488048 -1.1628412 -0.3347683 5.030028e-05</span></span>
+<span><span class="co">#&gt;    qval_individual N_not_zero</span></span>
+<span><span class="co">#&gt; 1     7.365131e-13         46</span></span>
+<span><span class="co">#&gt; 4     6.189773e-05         43</span></span>
+<span><span class="co">#&gt; 3     6.189773e-05         16</span></span>
+<span><span class="co">#&gt; 5     2.214196e-04         35</span></span>
+<span><span class="co">#&gt; 7     3.196188e-04         20</span></span>
+<span><span class="co">#&gt; 6     3.196188e-04         19</span></span>
+<span><span class="co">#&gt; 8     3.468546e-04         42</span></span>
+<span><span class="co">#&gt; 9     4.859007e-04         37</span></span>
+<span><span class="co">#&gt; 11    7.592246e-04         27</span></span>
+<span><span class="co">#&gt; 12    1.227327e-03         26</span></span></code></pre></div>
+<p>Which taxa could not be fitted, and why? A taxon present in every
+sample has no prevalence model. For the abundance part, type 0 estimates
+the residual variance of each taxon from that taxon alone, so it needs
+enough non-zero samples: with six columns in the design (intercept,
+score, age, sex, bmi, antibiotics), at least nine.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">vb</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/attr.html" class="external-link">attr</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">fits</span><span class="op">$</span><span class="va">joint</span>, <span class="st">"bm_vb"</span><span class="op">)</span></span>
-<span><span class="va">vb</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"iterations"</span>, <span class="st">"last_change"</span>, <span class="st">"d0"</span>, <span class="st">"s02"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt; $iterations</span></span>
-<span><span class="co">#&gt; [1] 3</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $last_change</span></span>
-<span><span class="co">#&gt; [1] 0.003912148</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $d0</span></span>
-<span><span class="co">#&gt; [1] 26.57387</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $s02</span></span>
-<span><span class="co">#&gt; [1] 1.412062</span></span></code></pre></div>
-<p><strong>Hyperparameters.</strong> The spread of the pooled effects
-(as precisions) and <code>lambda</code>. A precision that is huge means
-that the effects were pooled almost to their common value:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span><span class="op">$</span><span class="va">fits</span><span class="op">$</span><span class="va">joint</span><span class="op">$</span><span class="va">summary.hyperpar</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"0.025quant"</span>, <span class="st">"0.975quant"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;                                   mean 0.025quant   0.975quant</span></span>
-<span><span class="co">#&gt; Precision for eA_groupcase  38.2229960  4.3251341  193.1904610</span></span>
-<span><span class="co">#&gt; Precision for gP_age       651.4919518 16.9801678 4351.7487201</span></span>
-<span><span class="co">#&gt; Precision for gA_age        22.4495319 10.2956501   44.9594919</span></span>
-<span><span class="co">#&gt; Beta for dPc_groupcase       0.3586234  0.2211119    0.5086591</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">res0</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="st">"Fitted"</span>, <span class="va">res0</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="va">res0</span><span class="op">$</span><span class="va">model</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                                                   </span></span>
+<span><span class="co">#&gt;                                                    abundance prevalence</span></span>
+<span><span class="co">#&gt;   Fitted                                                 122        150</span></span>
+<span><span class="co">#&gt;   Too few non-zero samples for the abundance model        28          0</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="read-and-plot-the-results">4. Read and plot the results<a class="anchor" aria-label="anchor" href="#read-and-plot-the-results"></a>
+<h2 id="model-type-i-moderated-residual-variances">3. Model type I: + moderated residual variances<a class="anchor" aria-label="anchor" href="#model-type-i-moderated-residual-variances"></a>
 </h2>
-<p>There is one row per taxon, coefficient and model part.
-<code>coef</code> is the posterior mean, <code>lower_95</code> and
-<code>upper_95</code> the 95% credible interval, <code>lfsr</code> the
-probability that the sign of the effect is wrong, and
-<code>qval_individual</code> the q-value (Benjamini–Hochberg on 2·lfsr,
-for each coefficient and part). Abundance effects are compared with the
-reference of the central taxa (compositional correction), reported in
-<code>null_hypothesis</code>.</p>
-<p>Associations with the group at
-<code>qval_individual &lt;= 0.1</code>:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">grp</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">[</span><span class="va">res</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"groupcase"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="op">]</span></span>
-<span><span class="va">sel</span> <span class="op">&lt;-</span> <span class="va">grp</span><span class="op">[</span><span class="va">grp</span><span class="op">$</span><span class="va">qval_individual</span> <span class="op">&lt;=</span> <span class="fl">0.1</span>, <span class="op">]</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">sel</span><span class="op">$</span><span class="va">model</span><span class="op">)</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;  abundance prevalence </span></span>
-<span><span class="co">#&gt;          5          7</span></span>
-<span><span class="va">sel</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">sel</span><span class="op">$</span><span class="va">model</span>, <span class="va">sel</span><span class="op">$</span><span class="va">qval_individual</span><span class="op">)</span>,</span>
-<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lower_95"</span>, <span class="st">"upper_95"</span>, <span class="st">"lfsr"</span>,</span>
-<span>      <span class="st">"qval_individual"</span>, <span class="st">"N_not_zero"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;      feature      model      coef   lower_95   upper_95         lfsr</span></span>
-<span><span class="co">#&gt; 2  taxon_009  abundance -1.671426 -2.3392256 -1.0036272 5.531974e-05</span></span>
-<span><span class="co">#&gt; 3  taxon_012  abundance  1.067666  0.3833392  1.7519925 6.336783e-05</span></span>
-<span><span class="co">#&gt; 4  taxon_015  abundance  1.099084  0.4250232  1.7731438 3.736120e-05</span></span>
-<span><span class="co">#&gt; 11 taxon_004  abundance -1.286222 -1.9126151 -0.6598297 1.444854e-03</span></span>
-<span><span class="co">#&gt; 12 taxon_006  abundance -1.337556 -2.0011652 -0.6739467 1.471569e-03</span></span>
-<span><span class="co">#&gt; 1  taxon_015 prevalence  3.243200  1.7532112  4.7331881 9.942554e-06</span></span>
-<span><span class="co">#&gt; 5  taxon_007 prevalence -2.416195 -3.7479257 -1.0844649 1.882600e-04</span></span>
-<span><span class="co">#&gt; 6  taxon_009 prevalence -3.020446 -4.6768321 -1.3640602 1.757673e-04</span></span>
-<span><span class="co">#&gt; 7  taxon_011 prevalence  2.507029  1.1641725  3.8498857 1.265365e-04</span></span>
-<span><span class="co">#&gt; 8  taxon_012 prevalence  2.978968  1.2887082  4.6692287 2.758587e-04</span></span>
-<span><span class="co">#&gt; 9  taxon_004 prevalence -2.278672 -3.5937458 -0.9635987 3.417725e-04</span></span>
-<span><span class="co">#&gt; 10 taxon_005 prevalence -3.221818 -5.1421643 -1.3014708 5.039998e-04</span></span>
-<span><span class="co">#&gt;    qval_individual N_not_zero</span></span>
-<span><span class="co">#&gt; 2      0.004140032         28</span></span>
-<span><span class="co">#&gt; 3      0.004140032         28</span></span>
-<span><span class="co">#&gt; 4      0.004140032         22</span></span>
-<span><span class="co">#&gt; 11     0.057685506         23</span></span>
-<span><span class="co">#&gt; 12     0.057685506         30</span></span>
-<span><span class="co">#&gt; 1      0.001948740         22</span></span>
-<span><span class="co">#&gt; 5      0.009224739         21</span></span>
-<span><span class="co">#&gt; 6      0.009224739         28</span></span>
-<span><span class="co">#&gt; 7      0.009224739         20</span></span>
-<span><span class="co">#&gt; 8      0.010813660         28</span></span>
-<span><span class="co">#&gt; 9      0.011164568         23</span></span>
-<span><span class="co">#&gt; 10     0.014111993         11</span></span></code></pre></div>
-<p>The selection is the answer to “which taxa change?”. The ranking by
-<code>lfsr</code> answers “which first?”, which is what matters when
-only a few taxa can be followed up:</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">grp</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">grp</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lfsr"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      feature      model      coef         lfsr</span></span>
-<span><span class="co">#&gt; 1  taxon_015 prevalence  3.243200 9.942554e-06</span></span>
-<span><span class="co">#&gt; 4  taxon_015  abundance  1.099084 3.736120e-05</span></span>
-<span><span class="co">#&gt; 2  taxon_009  abundance -1.671426 5.531974e-05</span></span>
-<span><span class="co">#&gt; 3  taxon_012  abundance  1.067666 6.336783e-05</span></span>
-<span><span class="co">#&gt; 7  taxon_011 prevalence  2.507029 1.265365e-04</span></span>
-<span><span class="co">#&gt; 6  taxon_009 prevalence -3.020446 1.757673e-04</span></span>
-<span><span class="co">#&gt; 5  taxon_007 prevalence -2.416195 1.882600e-04</span></span>
-<span><span class="co">#&gt; 8  taxon_012 prevalence  2.978968 2.758587e-04</span></span>
-<span><span class="co">#&gt; 9  taxon_004 prevalence -2.278672 3.417725e-04</span></span>
-<span><span class="co">#&gt; 10 taxon_005 prevalence -3.221818 5.039998e-04</span></span></code></pre></div>
-<p><strong>Plots.</strong> Every plot function takes the fit (or its
-results table) and returns a ggplot object.</p>
-<p>The summary shows the top taxa: the exposure on the left, with
+<p>The residual variances of the abundance part are shrunk towards a
+common value, as in limma. The effects are still estimated taxon by
+taxon, but taxa with as few as three non-zero samples now have an
+abundance model.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit1</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, output <span class="op">=</span> <span class="cn">NULL</span>, formula <span class="op">=</span> <span class="va">model_formula</span>,</span>
+<span>               exposure <span class="op">=</span> <span class="st">"score"</span>, model_type <span class="op">=</span> <span class="st">"I"</span>,</span>
+<span>               save_models <span class="op">=</span> <span class="cn">TRUE</span>, verbosity <span class="op">=</span> <span class="st">"quiet"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_summary</a></span><span class="op">(</span><span class="va">fit1</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/fit1-1.png" class="r-plt" alt="" width="672"></p>
+<p>The summary plot shows the top taxa: the exposure on the left, with
 intervals, filled when selected; the adjustment covariates in the
 heatmap on the right.</p>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_summary</a></span><span class="op">(</span><span class="va">fit</span>, n_top <span class="op">=</span> <span class="fl">25</span><span class="op">)</span></span></code></pre></div>
-<p><img src="bayome_files/figure-html/plot-summary-1.png" class="r-plt" alt="" width="672"></p>
-<p>The effects of one coefficient in both parts:</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_effects</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"groupcase"</span>, n_top <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
-<p><img src="bayome_files/figure-html/plot-effects-1.png" class="r-plt" alt="" width="672"></p>
-<p>The data behind one association: the share of samples where the taxon
-is present in each group, and its abundance where present.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">top</span> <span class="op">&lt;-</span> <span class="va">sel</span><span class="op">$</span><span class="va">feature</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.min</a></span><span class="op">(</span><span class="va">sel</span><span class="op">$</span><span class="va">qval_individual</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_association</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">top</span>, <span class="st">"group"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="bayome_files/figure-html/plot-association-1.png" class="r-plt" alt="" width="672"></p>
 </div>
 <div class="section level2">
-<h2 id="effect-sizes">5. Effect sizes<a class="anchor" aria-label="anchor" href="#effect-sizes"></a>
+<h2 id="model-type-ii-pooled-adjustment-effects">4. Model type II: + pooled adjustment effects<a class="anchor" aria-label="anchor" href="#model-type-ii-pooled-adjustment-effects"></a>
 </h2>
-<p>Pooling the group effects (types III and IV) shrinks the abundance
-effects towards their common value: model type IV is the best at
-<em>finding</em> the taxa that change, but its abundance effects are
-smaller than the truth. For effect sizes, fit the model without that
-pooling as well. Model type 0 is MaAsLin3’s model fitted the Bayesian
-way:</p>
+<p>The effects of each adjustment covariate (age, sex, bmi, antibiotics)
+share a common prior around a common effect, in each part: taxa with
+little data borrow from the others. The score effects are still taxon by
+taxon.</p>
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, output <span class="op">=</span> <span class="cn">NULL</span>, formula <span class="op">=</span> <span class="va">model_formula</span>,</span>
+<span>               exposure <span class="op">=</span> <span class="st">"score"</span>, model_type <span class="op">=</span> <span class="st">"II"</span>,</span>
+<span>               save_models <span class="op">=</span> <span class="cn">TRUE</span>, verbosity <span class="op">=</span> <span class="st">"quiet"</span><span class="op">)</span></span>
+<span><span class="va">fit2</span></span>
+<span><span class="co">#&gt; &lt;bayome&gt;</span></span>
+<span><span class="co">#&gt;   50 samples, 150 features, formula: ~score + age + sex + bmi + antibiotics</span></span>
+<span><span class="co">#&gt;   abundance  23 associations with qval_individual &lt;= 0.1</span></span>
+<span><span class="co">#&gt;   prevalence 7 associations with qval_individual &lt;= 0.1</span></span></code></pre></div>
+<p>The new hyperparameters are the spread of each adjustment effect in
+each part, as precisions: a large precision means that the effects were
+pulled close to their common value.</p>
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit2</span><span class="op">$</span><span class="va">fits</span><span class="op">$</span><span class="va">joint</span><span class="op">$</span><span class="va">summary.hyperpar</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"0.025quant"</span>, <span class="st">"0.975quant"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;                                        mean 0.025quant 0.975quant</span></span>
+<span><span class="co">#&gt; Precision for gP_age              52.472535  13.944972  162.56137</span></span>
+<span><span class="co">#&gt; Precision for gA_age              93.236410  37.349750  212.74196</span></span>
+<span><span class="co">#&gt; Precision for gP_sexmale          18.655593   4.192583   66.06674</span></span>
+<span><span class="co">#&gt; Precision for gA_sexmale        1038.431686  36.509257 6733.04960</span></span>
+<span><span class="co">#&gt; Precision for gP_bmi              11.586295   6.171788   20.64432</span></span>
+<span><span class="co">#&gt; Precision for gA_bmi              31.370442  18.605916   50.19856</span></span>
+<span><span class="co">#&gt; Precision for gP_antibioticsyes    8.812720   2.258759   27.72985</span></span>
+<span><span class="co">#&gt; Precision for gA_antibioticsyes    5.225479   3.137860    8.27620</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="model-type-iv-pooled-exposure-effects-and-the-link-lambda">5. Model type IV: + pooled exposure effects and the link
+<code>lambda</code><a class="anchor" aria-label="anchor" href="#model-type-iv-pooled-exposure-effects-and-the-link-lambda"></a>
+</h2>
+<p>This is the default model. On top of type II, the score effects are
+pooled across taxa, and the abundance effect of each taxon is linked to
+its prevalence effect:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>β</mi><mi>j</mi><mi>A</mi></msubsup><mo>=</mo><msup><mi>μ</mi><mi>A</mi></msup><mo>+</mo><mi>λ</mi><mspace width="0.167em"></mspace><msubsup><mi>u</mi><mi>j</mi><mi>P</mi></msubsup><mo>+</mo><msub><mi>e</mi><mi>j</mi></msub><mo>,</mo></mrow><annotation encoding="application/x-tex">\beta^A_j = \mu^A + \lambda\, u^P_j + e_j,</annotation></semantics></math></p>
+<p>where
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>u</mi><mi>j</mi><mi>P</mi></msubsup><annotation encoding="application/x-tex">u^P_j</annotation></semantics></math>
+is the deviation of the prevalence effect of taxon
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math>
+from the common prevalence effect, and one
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>λ</mi><annotation encoding="application/x-tex">\lambda</annotation></semantics></math>
+is estimated from all taxa. A taxon with few non-zero samples then
+borrows its abundance effect from its prevalence effect.</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, output <span class="op">=</span> <span class="cn">NULL</span>, formula <span class="op">=</span> <span class="va">model_formula</span>,</span>
+<span>               exposure <span class="op">=</span> <span class="st">"score"</span>, model_type <span class="op">=</span> <span class="st">"IV"</span>,</span>
+<span>               save_models <span class="op">=</span> <span class="cn">TRUE</span>, verbosity <span class="op">=</span> <span class="st">"quiet"</span><span class="op">)</span></span>
+<span><span class="va">fit4</span></span>
+<span><span class="co">#&gt; &lt;bayome&gt;</span></span>
+<span><span class="co">#&gt;   50 samples, 150 features, formula: ~score + age + sex + bmi + antibiotics</span></span>
+<span><span class="co">#&gt;   abundance  20 associations with qval_individual &lt;= 0.1</span></span>
+<span><span class="co">#&gt;   prevalence 17 associations with qval_individual &lt;= 0.1</span></span></code></pre></div>
+<p><code>lambda &gt; 0</code>: taxa that become less frequent also
+become less abundant when present.</p>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit4</span><span class="op">$</span><span class="va">lambda</span></span>
+<span><span class="co">#&gt;     score </span></span>
+<span><span class="co">#&gt; 0.4518665</span></span></code></pre></div>
+<p>All hyperparameters: <code>lambda</code>, the spread of the score
+effects and of the adjustment effects.</p>
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit4</span><span class="op">$</span><span class="va">fits</span><span class="op">$</span><span class="va">joint</span><span class="op">$</span><span class="va">summary.hyperpar</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"0.025quant"</span>, <span class="st">"0.975quant"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;                                       mean 0.025quant   0.975quant</span></span>
+<span><span class="co">#&gt; Precision for eA_score           70.126982 20.6801318  201.3471323</span></span>
+<span><span class="co">#&gt; Precision for gP_age             48.931084 13.5269227  146.7539953</span></span>
+<span><span class="co">#&gt; Precision for gA_age            107.407493 36.4911834  283.3944263</span></span>
+<span><span class="co">#&gt; Precision for gP_sexmale         21.767158  4.3964942   82.7742820</span></span>
+<span><span class="co">#&gt; Precision for gA_sexmale        728.218958 38.9773230 4532.9111348</span></span>
+<span><span class="co">#&gt; Precision for gP_bmi             11.411786  6.0569886   20.2340180</span></span>
+<span><span class="co">#&gt; Precision for gA_bmi             29.638763 17.6784779   46.4799466</span></span>
+<span><span class="co">#&gt; Precision for gP_antibioticsyes   9.452081  2.3836807   30.5654789</span></span>
+<span><span class="co">#&gt; Precision for gA_antibioticsyes   5.267626  3.1505823    8.2848635</span></span>
+<span><span class="co">#&gt; Beta for dPc_score                0.457207  0.3741406    0.5457089</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="compare-the-models">6. Compare the models<a class="anchor" aria-label="anchor" href="#compare-the-models"></a>
+</h2>
+<div class="section level3">
+<h3 id="predictive-criteria">Predictive criteria<a class="anchor" aria-label="anchor" href="#predictive-criteria"></a>
+</h3>
+<p><code><a href="../reference/bm_criteria.html">bm_compare()</a></code> puts the fits side by side with DIC, WAIC
+and LCPO (minus the mean leave-one-out log predictive density), for each
+part; smaller is better for all three. They are computed from the saved
+fits, at no extra fitting cost. Each part is compared on the taxa that
+all models fitted; <code>dDIC</code>, <code>dWAIC</code> and
+<code>dLCPO</code> are the differences from the best model of each
+part.</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit0</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bayome.html">bayome</a></span><span class="op">(</span><span class="va">counts</span>, <span class="va">meta</span>, output <span class="op">=</span> <span class="cn">NULL</span>, formula <span class="op">=</span> <span class="op">~</span> <span class="va">group</span> <span class="op">+</span> <span class="va">age</span>,</span>
-<span>               exposure <span class="op">=</span> <span class="st">"group"</span>, model_type <span class="op">=</span> <span class="st">"0"</span>, save_models <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>               verbosity <span class="op">=</span> <span class="st">"quiet"</span><span class="op">)</span></span></code></pre></div>
-<p>Comparing the two fits shows what sharing information changes:</p>
-<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">grp0</span> <span class="op">&lt;-</span> <span class="va">fit0</span><span class="op">$</span><span class="va">results</span><span class="op">[</span><span class="va">fit0</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"groupcase"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">fit0</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="op">]</span></span>
-<span><span class="va">both</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">grp</span>, <span class="va">grp0</span>, by <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span><span class="op">)</span>, suffixes <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"_IV"</span>, <span class="st">"_0"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">both</span>, <span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">model</span>, type_IV <span class="op">=</span> <span class="va">qval_individual_IV</span> <span class="op">&lt;=</span> <span class="fl">0.1</span>,</span>
-<span>                 type_0 <span class="op">=</span> <span class="va">qval_individual_0</span> <span class="op">&lt;=</span> <span class="fl">0.1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; , , type_0 = FALSE</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;             type_IV</span></span>
-<span><span class="co">#&gt; model        FALSE TRUE</span></span>
-<span><span class="co">#&gt;   abundance     85    0</span></span>
-<span><span class="co">#&gt;   prevalence    91    3</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; , , type_0 = TRUE</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt;             type_IV</span></span>
-<span><span class="co">#&gt; model        FALSE TRUE</span></span>
-<span><span class="co">#&gt;   abundance      0    5</span></span>
-<span><span class="co">#&gt;   prevalence     0    4</span></span></code></pre></div>
-<p>Taxa selected by type IV but not by type 0 are those whose evidence
-relies on the information shared across taxa and between the two
-parts.</p>
-<p>The prevalence-abundance plot of type 0 is a check of the assumption
-behind <code>lambda</code>: in type 0 both parts are estimated
-separately, so when most taxa fall in the concordant quadrants (both up
-or both down), prevalence and abundance do change together in these
-data.</p>
-<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_link</a></span><span class="op">(</span><span class="va">fit0</span>, <span class="st">"groupcase"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="bayome_files/figure-html/plot-link-1.png" class="r-plt" alt="" width="672"></p>
-<p><strong>Predictive criteria.</strong> <code><a href="../reference/bm_criteria.html">bm_compare()</a></code> puts
-the fits side by side with DIC, WAIC and LCPO (minus the mean
-leave-one-out log predictive density), for each part; smaller is better
-for all three. They are computed from the saved fits
-(<code>save_models = TRUE</code>), at no extra fitting cost. Type 0
-needs more non-zero samples for the abundance part, so each part is
-compared on the taxa that both fits have:</p>
-<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bm_criteria.html">bm_compare</a></span><span class="op">(</span><span class="st">"0"</span> <span class="op">=</span> <span class="va">fit0</span>, IV <span class="op">=</span> <span class="va">fit</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bm_criteria.html">bm_compare</a></span><span class="op">(</span><span class="st">"0"</span> <span class="op">=</span> <span class="va">fit0</span>, I <span class="op">=</span> <span class="va">fit1</span>, II <span class="op">=</span> <span class="va">fit2</span>, IV <span class="op">=</span> <span class="va">fit4</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Criteria are compared on the features that all fits have in each part; mlik covers each fit's own data and is not comparable.</span></span>
 <span><span class="va">cmp</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"part"</span>, <span class="st">"features"</span>, <span class="st">"DIC"</span>, <span class="st">"WAIC"</span>, <span class="st">"LCPO"</span>, <span class="st">"dDIC"</span>, <span class="st">"dWAIC"</span>, <span class="st">"dLCPO"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   model       part features       DIC      WAIC      LCPO      dDIC       dWAIC</span></span>
-<span><span class="co">#&gt; 1     0 prevalence       98  4329.746  4353.018 0.5560104 95.858767 108.7207446</span></span>
-<span><span class="co">#&gt; 2    IV prevalence       98  4233.887  4244.297 0.5413919  0.000000   0.0000000</span></span>
-<span><span class="co">#&gt; 3     0  abundance       90  6744.864  6750.887 1.6324224  0.000000   0.4436823</span></span>
-<span><span class="co">#&gt; 4    IV  abundance       90  6751.051  6750.443 1.6266221  6.187122   0.0000000</span></span>
-<span><span class="co">#&gt; 5     0      total       NA 11074.610 11103.905 0.9286974 89.671646 109.1644269</span></span>
-<span><span class="co">#&gt; 6    IV      total       NA 10984.938 10994.740 0.9171320  0.000000   0.0000000</span></span>
+<span><span class="co">#&gt;    model       part features       DIC      WAIC      LCPO      dDIC      dWAIC</span></span>
+<span><span class="co">#&gt; 1      0 prevalence      150  8316.258  8460.816 0.5683042 359.88754  480.41711</span></span>
+<span><span class="co">#&gt; 2      I prevalence      150  8316.258  8460.816 0.5683042 359.88754  480.41711</span></span>
+<span><span class="co">#&gt; 3     II prevalence      150  7997.062  8019.625 0.5350207  40.69151   39.22645</span></span>
+<span><span class="co">#&gt; 4     IV prevalence      150  7956.371  7980.399 0.5322551   0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 5      0  abundance      122  8636.362  8636.864 1.3546489 180.05902  182.54484</span></span>
+<span><span class="co">#&gt; 6      I  abundance      122  9091.527  9096.038 1.4217952 635.22442  641.71890</span></span>
+<span><span class="co">#&gt; 7     II  abundance      122  8576.819  8577.984 1.3219482 120.51660  123.66407</span></span>
+<span><span class="co">#&gt; 8     IV  abundance      122  8456.303  8454.320 1.3002398   0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 9      0      total       NA 16952.620 17097.680 0.8063933 539.94656  662.96194</span></span>
+<span><span class="co">#&gt; 10     I      total       NA 17407.785 17556.854 0.8267239 995.11196 1122.13601</span></span>
+<span><span class="co">#&gt; 11    II      total       NA 16573.881 16597.609 0.7732863 161.20811  162.89052</span></span>
+<span><span class="co">#&gt; 12    IV      total       NA 16412.673 16434.718 0.7647852   0.00000    0.00000</span></span>
+<span><span class="co">#&gt;          dLCPO</span></span>
+<span><span class="co">#&gt; 1  0.036049064</span></span>
+<span><span class="co">#&gt; 2  0.036049064</span></span>
+<span><span class="co">#&gt; 3  0.002765534</span></span>
+<span><span class="co">#&gt; 4  0.000000000</span></span>
+<span><span class="co">#&gt; 5  0.054409098</span></span>
+<span><span class="co">#&gt; 6  0.121555458</span></span>
+<span><span class="co">#&gt; 7  0.021708467</span></span>
+<span><span class="co">#&gt; 8  0.000000000</span></span>
+<span><span class="co">#&gt; 9  0.041608107</span></span>
+<span><span class="co">#&gt; 10 0.061938654</span></span>
+<span><span class="co">#&gt; 11 0.008501067</span></span>
+<span><span class="co">#&gt; 12 0.000000000</span></span></code></pre></div>
+<p>Type 0 fits fewer taxa in the abundance part, so the comparison above
+uses only those. Without type 0, types I, II and IV are compared on all
+the taxa they fit:</p>
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cmp2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bm_criteria.html">bm_compare</a></span><span class="op">(</span>I <span class="op">=</span> <span class="va">fit1</span>, II <span class="op">=</span> <span class="va">fit2</span>, IV <span class="op">=</span> <span class="va">fit4</span><span class="op">)</span></span>
+<span><span class="va">cmp2</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"part"</span>, <span class="st">"features"</span>, <span class="st">"DIC"</span>, <span class="st">"WAIC"</span>, <span class="st">"LCPO"</span>, <span class="st">"dDIC"</span>, <span class="st">"dWAIC"</span>, <span class="st">"dLCPO"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   model       part features       DIC      WAIC      LCPO       dDIC      dWAIC</span></span>
+<span><span class="co">#&gt; 1     I prevalence      150  8316.258  8460.816 0.5683042  359.88754  480.41711</span></span>
+<span><span class="co">#&gt; 2    II prevalence      150  7997.062  8019.625 0.5350207   40.69151   39.22645</span></span>
+<span><span class="co">#&gt; 3    IV prevalence      150  7956.371  7980.399 0.5322551    0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 4     I  abundance      149  9580.413  9546.452 1.4458889  688.59348  653.06553</span></span>
+<span><span class="co">#&gt; 5    II  abundance      149  9021.518  9022.720 1.3326998  129.69876  129.33305</span></span>
+<span><span class="co">#&gt; 6    IV  abundance      149  8891.820  8893.387 1.3081813    0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 7     I      total       NA 17896.671 18007.268 0.8424891 1048.48102 1133.48264</span></span>
+<span><span class="co">#&gt; 8    II      total       NA 17018.580 17042.345 0.7842406  170.39027  168.55949</span></span>
+<span><span class="co">#&gt; 9    IV      total       NA 16848.190 16873.785 0.7746787    0.00000    0.00000</span></span>
 <span><span class="co">#&gt;         dLCPO</span></span>
-<span><span class="co">#&gt; 1 0.014618545</span></span>
-<span><span class="co">#&gt; 2 0.000000000</span></span>
-<span><span class="co">#&gt; 3 0.005800274</span></span>
-<span><span class="co">#&gt; 4 0.000000000</span></span>
-<span><span class="co">#&gt; 5 0.011565388</span></span>
-<span><span class="co">#&gt; 6 0.000000000</span></span></code></pre></div>
-<p><code>dDIC</code>, <code>dWAIC</code> and <code>dLCPO</code> are the
-differences from the best model of each part. Here type IV predicts both
-parts better, which agrees with the simulation: prevalence and abundance
-do change together. These criteria measure prediction, not how well a
-model finds associations, and the residual variances are fixed at their
-estimates; read them together with the checks above.</p>
+<span><span class="co">#&gt; 1 0.036049064</span></span>
+<span><span class="co">#&gt; 2 0.002765534</span></span>
+<span><span class="co">#&gt; 3 0.000000000</span></span>
+<span><span class="co">#&gt; 4 0.137707649</span></span>
+<span><span class="co">#&gt; 5 0.024518560</span></span>
+<span><span class="co">#&gt; 6 0.000000000</span></span>
+<span><span class="co">#&gt; 7 0.067810382</span></span>
+<span><span class="co">#&gt; 8 0.009561859</span></span>
+<span><span class="co">#&gt; 9 0.000000000</span></span></code></pre></div>
+</div>
+<div class="section level3">
+<h3 id="what-each-model-found">What each model found<a class="anchor" aria-label="anchor" href="#what-each-model-found"></a>
+</h3>
+<p>With simulated data we can also count, for each model and part, how
+many of the true associations are found at
+<code>qval_individual &lt;= 0.1</code>, how many of the selected ones
+are false, and how many true associations are among the top
+<code>k</code> of the <code>lfsr</code> ranking (<code>k</code> = the
+number of true ones).</p>
+<div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="st">"0"</span> <span class="op">=</span> <span class="va">fit0</span>, I <span class="op">=</span> <span class="va">fit1</span>, II <span class="op">=</span> <span class="va">fit2</span>, IV <span class="op">=</span> <span class="va">fit4</span><span class="op">)</span></span>
+<span><span class="va">found</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">ty</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="va">fits</span><span class="op">[[</span><span class="va">ty</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">results</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"score"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="op">]</span>, <span class="va">truth</span>, by <span class="op">=</span> <span class="st">"feature"</span><span class="op">)</span></span>
+<span>  <span class="va">r</span><span class="op">$</span><span class="va">true_effect</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"prevalence"</span>, <span class="va">r</span><span class="op">$</span><span class="va">prevalence</span>, <span class="va">r</span><span class="op">$</span><span class="va">abundance</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">r</span>, <span class="va">r</span><span class="op">$</span><span class="va">model</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">real</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">true_effect</span> <span class="op">!=</span> <span class="fl">0</span></span>
+<span>    <span class="va">sel</span> <span class="op">&lt;-</span> <span class="va">d</span><span class="op">$</span><span class="va">qval_individual</span> <span class="op">&lt;=</span> <span class="fl">0.1</span></span>
+<span>    <span class="va">k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">real</span><span class="op">)</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>type <span class="op">=</span> <span class="va">ty</span>, part <span class="op">=</span> <span class="va">d</span><span class="op">$</span><span class="va">model</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>, true <span class="op">=</span> <span class="va">k</span>,</span>
+<span>               found <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">sel</span><span class="op">)</span>, true_found <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">sel</span> <span class="op">&amp;</span> <span class="va">real</span><span class="op">)</span>,</span>
+<span>               false_found <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">sel</span> <span class="op">&amp;</span> <span class="op">!</span><span class="va">real</span><span class="op">)</span>,</span>
+<span>               best_ranked <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">real</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span><span class="op">]</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="va">k</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span>  <span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">found</span> <span class="op">&lt;-</span> <span class="va">found</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">found</span><span class="op">$</span><span class="va">part</span>, <span class="va">found</span><span class="op">$</span><span class="va">type</span><span class="op">)</span>, <span class="op">]</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">found</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
+<span><span class="va">found</span></span>
+<span><span class="co">#&gt;   type       part true found true_found false_found best_ranked</span></span>
+<span><span class="co">#&gt; 1    0  abundance   17    15         15           0          15</span></span>
+<span><span class="co">#&gt; 2    I  abundance   20    15         15           0          15</span></span>
+<span><span class="co">#&gt; 3   II  abundance   20    18         17           1          17</span></span>
+<span><span class="co">#&gt; 4   IV  abundance   20    16         16           0          17</span></span>
+<span><span class="co">#&gt; 5    0 prevalence   20     7          7           0          15</span></span>
+<span><span class="co">#&gt; 6    I prevalence   20     7          7           0          15</span></span>
+<span><span class="co">#&gt; 7   II prevalence   20     7          7           0          15</span></span>
+<span><span class="co">#&gt; 8   IV prevalence   20    17         17           0          17</span></span></code></pre></div>
+<p>The true associations found, by prevalence class of the taxon (found
+/ true associations in the taxa that the model could fit):</p>
+<div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">by_class</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">ty</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="va">fits</span><span class="op">[[</span><span class="va">ty</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">results</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"score"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="op">]</span>, <span class="va">truth</span>, by <span class="op">=</span> <span class="st">"feature"</span><span class="op">)</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="va">r</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"prevalence"</span>, <span class="va">r</span><span class="op">$</span><span class="va">prevalence</span>, <span class="va">r</span><span class="op">$</span><span class="va">abundance</span><span class="op">)</span> <span class="op">!=</span> <span class="fl">0</span>, <span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>type <span class="op">=</span> <span class="va">ty</span>, part <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">model</span>, class <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">class</span>,</span>
+<span>             found <span class="op">=</span> <span class="va">r</span><span class="op">$</span><span class="va">qval_individual</span> <span class="op">&lt;=</span> <span class="fl">0.1</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">by_class</span><span class="op">$</span><span class="va">class</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/factor.html" class="external-link">factor</a></span><span class="op">(</span><span class="va">by_class</span><span class="op">$</span><span class="va">class</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"rare"</span>, <span class="st">"medium"</span>, <span class="st">"common"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/noquote.html" class="external-link">noquote</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">by_class</span>, <span class="fu"><a href="https://rdrr.io/r/base/tapply.html" class="external-link">tapply</a></span><span class="op">(</span><span class="va">found</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="va">part</span>, <span class="va">type</span><span class="op">)</span>, <span class="va">class</span><span class="op">)</span>,</span>
+<span>                              <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sprintf.html" class="external-link">sprintf</a></span><span class="op">(</span><span class="st">"%d/%d"</span>, <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;               rare medium common</span></span>
+<span><span class="co">#&gt; abundance 0   3/4  6/7    6/6   </span></span>
+<span><span class="co">#&gt; abundance I   3/7  6/7    6/6   </span></span>
+<span><span class="co">#&gt; abundance II  5/7  6/7    6/6   </span></span>
+<span><span class="co">#&gt; abundance IV  4/7  6/7    6/6   </span></span>
+<span><span class="co">#&gt; prevalence 0  1/7  4/7    2/6   </span></span>
+<span><span class="co">#&gt; prevalence I  1/7  4/7    2/6   </span></span>
+<span><span class="co">#&gt; prevalence II 1/7  4/7    2/6   </span></span>
+<span><span class="co">#&gt; prevalence IV 5/7  6/7    6/6</span></span></code></pre></div>
+<p>Type IV is the best model by DIC, WAIC and LCPO, and it is the one
+that uses all the information in the data: the moderated variances, the
+pooled adjustment and exposure effects and the link between the two
+parts. Sharing pays off most in the prevalence part, where each sample
+only says whether the taxon is there: through the link, the prevalence
+effects borrow from the abundance data, and type IV finds many more of
+the true associations, in rare, medium and common taxa. We use it from
+here on.</p>
+</div>
 </div>
 <div class="section level2">
-<h2 id="checking-against-the-truth">6. Checking against the truth<a class="anchor" aria-label="anchor" href="#checking-against-the-truth"></a>
+<h2 id="use-the-model">7. Use the model<a class="anchor" aria-label="anchor" href="#use-the-model"></a>
 </h2>
-<p>The data are simulated, so we can see how well each model did.</p>
+<p>Suppose this were a real study. These are the score effects of the
+taxa fitted by type IV:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">truth</span></span>
-<span><span class="va">check</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">r</span>, <span class="va">label</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">r</span>, <span class="va">truth</span>, by <span class="op">=</span> <span class="st">"feature"</span><span class="op">)</span></span>
-<span>  <span class="va">r</span><span class="op">$</span><span class="va">true</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">r</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"prevalence"</span>, <span class="va">r</span><span class="op">$</span><span class="va">prevalence</span>, <span class="va">r</span><span class="op">$</span><span class="va">abundance</span><span class="op">)</span></span>
-<span>  <span class="va">r</span><span class="op">$</span><span class="va">sel</span> <span class="op">&lt;-</span> <span class="va">r</span><span class="op">$</span><span class="va">qval_individual</span> <span class="op">&lt;=</span> <span class="fl">0.1</span></span>
-<span>  <span class="va">out</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/split.html" class="external-link">split</a></span><span class="op">(</span><span class="va">r</span>, <span class="va">r</span><span class="op">$</span><span class="va">model</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>    model_type <span class="op">=</span> <span class="va">label</span>, part <span class="op">=</span> <span class="va">d</span><span class="op">$</span><span class="va">model</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span>,</span>
-<span>    true_found <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">sel</span> <span class="op">&amp;</span> <span class="va">d</span><span class="op">$</span><span class="va">true</span> <span class="op">!=</span> <span class="fl">0</span><span class="op">)</span>, of <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">true</span> <span class="op">!=</span> <span class="fl">0</span><span class="op">)</span>,</span>
-<span>    false_found <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">d</span><span class="op">$</span><span class="va">sel</span> <span class="op">&amp;</span> <span class="va">d</span><span class="op">$</span><span class="va">true</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">out</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="cn">NULL</span></span>
-<span>  <span class="va">out</span></span>
-<span><span class="op">}</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu">check</span><span class="op">(</span><span class="va">grp</span>, <span class="st">"IV"</span><span class="op">)</span>, <span class="fu">check</span><span class="op">(</span><span class="va">grp0</span>, <span class="st">"0"</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt;   model_type       part true_found of false_found</span></span>
-<span><span class="co">#&gt; 1         IV  abundance          5 15           0</span></span>
-<span><span class="co">#&gt; 2         IV prevalence          7 15           0</span></span>
-<span><span class="co">#&gt; 3          0  abundance          5 14           0</span></span>
-<span><span class="co">#&gt; 4          0 prevalence          4 15           0</span></span></code></pre></div>
-<p>And the effect sizes in abundance, compared with the reference of the
-central taxa:</p>
+<code class="sourceCode R"><span><span class="va">ok4</span> <span class="op">&lt;-</span> <span class="va">fit4</span><span class="op">$</span><span class="va">results</span><span class="op">[</span><span class="va">fit4</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"score"</span> <span class="op">&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">fit4</span><span class="op">$</span><span class="va">results</span><span class="op">$</span><span class="va">error</span><span class="op">)</span>, <span class="op">]</span></span></code></pre></div>
+<p><strong>Q1. Which taxa are associated with the score?</strong></p>
 <div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">ab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/merge.html" class="external-link">merge</a></span><span class="op">(</span><span class="va">both</span><span class="op">[</span><span class="va">both</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"abundance"</span>, <span class="op">]</span>, <span class="va">truth</span>, by <span class="op">=</span> <span class="st">"feature"</span><span class="op">)</span></span>
-<span><span class="va">lim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="va">ab</span><span class="op">$</span><span class="va">abundance</span>, <span class="va">ab</span><span class="op">$</span><span class="va">coef_0</span> <span class="op">-</span> <span class="va">ab</span><span class="op">$</span><span class="va">null_hypothesis_0</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">ab</span><span class="op">$</span><span class="va">abundance</span>, <span class="va">ab</span><span class="op">$</span><span class="va">coef_0</span> <span class="op">-</span> <span class="va">ab</span><span class="op">$</span><span class="va">null_hypothesis_0</span>, pch <span class="op">=</span> <span class="fl">19</span>, col <span class="op">=</span> <span class="st">"grey40"</span>,</span>
-<span>     xlim <span class="op">=</span> <span class="va">lim</span>, ylim <span class="op">=</span> <span class="va">lim</span>, xlab <span class="op">=</span> <span class="st">"True abundance effect (log2)"</span>,</span>
-<span>     ylab <span class="op">=</span> <span class="st">"Estimated effect"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">ab</span><span class="op">$</span><span class="va">abundance</span>, <span class="va">ab</span><span class="op">$</span><span class="va">coef_IV</span> <span class="op">-</span> <span class="va">ab</span><span class="op">$</span><span class="va">null_hypothesis_IV</span>, pch <span class="op">=</span> <span class="fl">17</span>,</span>
-<span>       col <span class="op">=</span> <span class="st">"#8B008B"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/abline.html" class="external-link">abline</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, lty <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topleft"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"type 0"</span>, <span class="st">"type IV"</span><span class="op">)</span>, pch <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">19</span>, <span class="fl">17</span><span class="op">)</span>,</span>
-<span>       col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"grey40"</span>, <span class="st">"#8B008B"</span><span class="op">)</span>, bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="bayome_files/figure-html/truth-size-1.png" class="r-plt" alt="" width="672"></p>
-<p>Type IV pulls the abundance effects towards zero, type 0 does not:
-use type IV to find the taxa and type 0 to say how much they change.</p>
+<code class="sourceCode R"><span><span class="va">sig</span> <span class="op">&lt;-</span> <span class="va">ok4</span><span class="op">[</span><span class="va">ok4</span><span class="op">$</span><span class="va">qval_individual</span> <span class="op">&lt;=</span> <span class="fl">0.1</span>, <span class="op">]</span></span>
+<span><span class="va">sig</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">sig</span><span class="op">$</span><span class="va">model</span>, <span class="va">sig</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lower_95"</span>, <span class="st">"upper_95"</span>,</span>
+<span>                                  <span class="st">"lfsr"</span>, <span class="st">"qval_individual"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;      feature      model       coef   lower_95     upper_95         lfsr</span></span>
+<span><span class="co">#&gt; 1  taxon_150  abundance -1.0417259 -1.2550801 -0.828371720 1.424599e-18</span></span>
+<span><span class="co">#&gt; 3  taxon_060  abundance -1.0815760 -1.4516994 -0.711452669 2.813378e-11</span></span>
+<span><span class="co">#&gt; 4  taxon_056  abundance -0.9266255 -1.2724749 -0.580776123 2.984263e-10</span></span>
+<span><span class="co">#&gt; 6  taxon_121  abundance -0.6644220 -0.9406551 -0.388188902 3.256675e-09</span></span>
+<span><span class="co">#&gt; 7  taxon_079  abundance  1.4916758  1.0727706  1.910581031 8.519835e-09</span></span>
+<span><span class="co">#&gt; 8  taxon_092  abundance -0.7614803 -1.0950066 -0.427953999 9.401874e-09</span></span>
+<span><span class="co">#&gt; 9  taxon_123  abundance -0.6031654 -0.8798385 -0.326492375 2.168042e-08</span></span>
+<span><span class="co">#&gt; 10 taxon_118  abundance -0.6753948 -0.9942838 -0.356505726 3.411945e-08</span></span>
+<span><span class="co">#&gt; 12 taxon_099  abundance -0.5782932 -0.8640048 -0.292581590 8.777584e-08</span></span>
+<span><span class="co">#&gt; 14 taxon_031  abundance -0.6619116 -0.9980384 -0.325784939 2.326156e-07</span></span>
+<span><span class="co">#&gt; 17 taxon_146  abundance -0.5666717 -0.8930614 -0.240281957 1.231368e-06</span></span>
+<span><span class="co">#&gt; 21 taxon_003  abundance -0.5926695 -0.9562217 -0.229117237 5.184301e-06</span></span>
+<span><span class="co">#&gt; 25 taxon_119  abundance  0.9378339  0.6270930  1.248574774 1.312417e-05</span></span>
+<span><span class="co">#&gt; 27 taxon_089  abundance -0.4053790 -0.7260970 -0.084661015 4.752485e-05</span></span>
+<span><span class="co">#&gt; 31 taxon_013  abundance -0.3440090 -0.6951684  0.007150437 5.358107e-04</span></span>
+<span><span class="co">#&gt; 33 taxon_040  abundance -0.3529878 -0.7341212  0.028145533 1.032818e-03</span></span>
+<span><span class="co">#&gt; 2  taxon_150 prevalence -2.7043426 -3.4470032 -1.961681934 4.767388e-13</span></span>
+<span><span class="co">#&gt; 5  taxon_060 prevalence -2.7589132 -3.6597479 -1.858078496 9.707789e-10</span></span>
+<span><span class="co">#&gt; 11 taxon_056 prevalence -2.3372075 -3.1624982 -1.511916762 1.423614e-08</span></span>
+<span><span class="co">#&gt; 13 taxon_079 prevalence  2.5080748  1.5683395  3.447810057 8.430691e-08</span></span>
+<span><span class="co">#&gt; 16 taxon_092 prevalence -1.9414485 -2.7088792 -1.174017806 3.555218e-07</span></span>
+<span><span class="co">#&gt; 18 taxon_146 prevalence -1.8465288 -2.5975470 -1.095510588 7.215266e-07</span></span>
+<span><span class="co">#&gt; 19 taxon_123 prevalence -1.7256843 -2.4330159 -1.018352807 8.688993e-07</span></span>
+<span><span class="co">#&gt; 20 taxon_121 prevalence -1.8092996 -2.5704533 -1.048145915 1.589283e-06</span></span>
+<span><span class="co">#&gt; 22 taxon_031 prevalence -1.6613809 -2.4129438 -0.909817966 7.366811e-06</span></span>
+<span><span class="co">#&gt; 24 taxon_118 prevalence -1.7575194 -2.5565298 -0.958509015 8.119412e-06</span></span>
+<span><span class="co">#&gt; 23 taxon_099 prevalence -1.4699722 -2.1398693 -0.800075085 8.509186e-06</span></span>
+<span><span class="co">#&gt; 26 taxon_003 prevalence -1.6457254 -2.4347602 -0.856690649 2.175678e-05</span></span>
+<span><span class="co">#&gt; 28 taxon_119 prevalence  1.1476406  0.5097174  1.785563867 2.109222e-04</span></span>
+<span><span class="co">#&gt; 30 taxon_089 prevalence -1.1414227 -1.7939196 -0.488925795 3.033574e-04</span></span>
+<span><span class="co">#&gt; 32 taxon_013 prevalence -1.1332158 -1.8329060 -0.433525726 7.508590e-04</span></span>
+<span><span class="co">#&gt; 35 taxon_040 prevalence -0.9831927 -1.6735975 -0.292787809 2.626072e-03</span></span>
+<span><span class="co">#&gt; 36 taxon_036 prevalence  1.0808601  0.2990660  1.862654242 3.366954e-03</span></span>
+<span><span class="co">#&gt;    qval_individual</span></span>
+<span><span class="co">#&gt; 1     4.245306e-16</span></span>
+<span><span class="co">#&gt; 3     4.191933e-09</span></span>
+<span><span class="co">#&gt; 4     2.964368e-08</span></span>
+<span><span class="co">#&gt; 6     2.426223e-07</span></span>
+<span><span class="co">#&gt; 7     4.669597e-07</span></span>
+<span><span class="co">#&gt; 8     4.669597e-07</span></span>
+<span><span class="co">#&gt; 9     9.229664e-07</span></span>
+<span><span class="co">#&gt; 10    1.270949e-06</span></span>
+<span><span class="co">#&gt; 12    2.906355e-06</span></span>
+<span><span class="co">#&gt; 14    6.931944e-06</span></span>
+<span><span class="co">#&gt; 17    3.335887e-05</span></span>
+<span><span class="co">#&gt; 21    1.287435e-04</span></span>
+<span><span class="co">#&gt; 25    3.008464e-04</span></span>
+<span><span class="co">#&gt; 27    1.011600e-03</span></span>
+<span><span class="co">#&gt; 31    1.064477e-02</span></span>
+<span><span class="co">#&gt; 33    1.923624e-02</span></span>
+<span><span class="co">#&gt; 2     1.430216e-10</span></span>
+<span><span class="co">#&gt; 5     1.456168e-07</span></span>
+<span><span class="co">#&gt; 11    1.423614e-06</span></span>
+<span><span class="co">#&gt; 13    6.323018e-06</span></span>
+<span><span class="co">#&gt; 16    2.133131e-05</span></span>
+<span><span class="co">#&gt; 18    3.607633e-05</span></span>
+<span><span class="co">#&gt; 19    3.723854e-05</span></span>
+<span><span class="co">#&gt; 20    5.959813e-05</span></span>
+<span><span class="co">#&gt; 22    2.320687e-04</span></span>
+<span><span class="co">#&gt; 24    2.320687e-04</span></span>
+<span><span class="co">#&gt; 23    2.320687e-04</span></span>
+<span><span class="co">#&gt; 26    5.439196e-04</span></span>
+<span><span class="co">#&gt; 28    4.867435e-03</span></span>
+<span><span class="co">#&gt; 30    6.500516e-03</span></span>
+<span><span class="co">#&gt; 32    1.501718e-02</span></span>
+<span><span class="co">#&gt; 35    4.923884e-02</span></span>
+<span><span class="co">#&gt; 36    5.941683e-02</span></span></code></pre></div>
+<p><strong>Q2. In which direction?</strong> <code>prob_positive</code>
+is the posterior probability that the effect is above the reference.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>direction <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">sig</span><span class="op">$</span><span class="va">prob_positive</span> <span class="op">&gt;</span> <span class="fl">0.5</span>, <span class="st">"up with the score"</span>,</span>
+<span>                         <span class="st">"down with the score"</span><span class="op">)</span>,</span>
+<span>      part <span class="op">=</span> <span class="va">sig</span><span class="op">$</span><span class="va">model</span><span class="op">)</span></span>
+<span><span class="co">#&gt;                      part</span></span>
+<span><span class="co">#&gt; direction             abundance prevalence</span></span>
+<span><span class="co">#&gt;   down with the score        14         14</span></span>
+<span><span class="co">#&gt;   up with the score           2          3</span></span></code></pre></div>
+<p><strong>Q3. Which taxa change in presence <em>and</em>
+abundance?</strong></p>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">intersect</a></span><span class="op">(</span><span class="va">sig</span><span class="op">$</span><span class="va">feature</span><span class="op">[</span><span class="va">sig</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"prevalence"</span><span class="op">]</span>, <span class="va">sig</span><span class="op">$</span><span class="va">feature</span><span class="op">[</span><span class="va">sig</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"abundance"</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  [1] "taxon_150" "taxon_060" "taxon_056" "taxon_079" "taxon_092" "taxon_146"</span></span>
+<span><span class="co">#&gt;  [7] "taxon_123" "taxon_121" "taxon_031" "taxon_099" "taxon_118" "taxon_003"</span></span>
+<span><span class="co">#&gt; [13] "taxon_119" "taxon_089" "taxon_013" "taxon_040"</span></span></code></pre></div>
+<p><strong>Q4. Which taxa change in at least one part?</strong> The
+joint q-value combines both parts.</p>
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/unique.html" class="external-link">unique</a></span><span class="op">(</span><span class="va">ok4</span><span class="op">$</span><span class="va">feature</span><span class="op">[</span><span class="va">ok4</span><span class="op">$</span><span class="va">qval_joint</span> <span class="op">&lt;=</span> <span class="fl">0.1</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  [1] "taxon_150" "taxon_060" "taxon_056" "taxon_121" "taxon_079" "taxon_092"</span></span>
+<span><span class="co">#&gt;  [7] "taxon_123" "taxon_118" "taxon_099" "taxon_031" "taxon_146" "taxon_003"</span></span>
+<span><span class="co">#&gt; [13] "taxon_119" "taxon_089" "taxon_013" "taxon_040"</span></span></code></pre></div>
+<p><strong>Q5. How much do they change?</strong> Per standard deviation
+of the score (10 points here). Abundance effects are on the log2 scale,
+compared with the reference of the central taxa
+(<code>null_hypothesis</code>, compositional correction): the fold
+change is <code>2^(coef - null_hypothesis)</code>. Prevalence effects
+are on the log-odds scale: the odds ratio is <code>exp(coef)</code>.</p>
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">size</span> <span class="op">&lt;-</span> <span class="va">sig</span></span>
+<span><span class="va">is_abun</span> <span class="op">&lt;-</span> <span class="va">size</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"abundance"</span></span>
+<span><span class="va">to_ratio</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">v</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">is_abun</span>, <span class="fl">2</span><span class="op">^</span><span class="op">(</span><span class="va">v</span> <span class="op">-</span> <span class="va">size</span><span class="op">$</span><span class="va">null_hypothesis</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">size</span><span class="op">$</span><span class="va">ratio</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">to_ratio</span><span class="op">(</span><span class="va">size</span><span class="op">$</span><span class="va">coef</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">size</span><span class="op">$</span><span class="va">ratio_lower</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">to_ratio</span><span class="op">(</span><span class="va">size</span><span class="op">$</span><span class="va">lower_95</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">size</span><span class="op">$</span><span class="va">ratio_upper</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">to_ratio</span><span class="op">(</span><span class="va">size</span><span class="op">$</span><span class="va">upper_95</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">size</span><span class="op">$</span><span class="va">ratio_type</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">is_abun</span>, <span class="st">"fold change"</span>, <span class="st">"odds ratio"</span><span class="op">)</span></span>
+<span><span class="va">size</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">size</span><span class="op">$</span><span class="va">model</span>, <span class="va">size</span><span class="op">$</span><span class="va">ratio</span><span class="op">)</span>,</span>
+<span>     <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"ratio_type"</span>, <span class="st">"ratio"</span>, <span class="st">"ratio_lower"</span>, <span class="st">"ratio_upper"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;      feature      model  ratio_type ratio ratio_lower ratio_upper</span></span>
+<span><span class="co">#&gt; 3  taxon_060  abundance fold change  0.40        0.31        0.51</span></span>
+<span><span class="co">#&gt; 1  taxon_150  abundance fold change  0.41        0.35        0.47</span></span>
+<span><span class="co">#&gt; 4  taxon_056  abundance fold change  0.44        0.35        0.56</span></span>
+<span><span class="co">#&gt; 8  taxon_092  abundance fold change  0.50        0.39        0.62</span></span>
+<span><span class="co">#&gt; 6  taxon_121  abundance fold change  0.53        0.44        0.64</span></span>
+<span><span class="co">#&gt; 10 taxon_118  abundance fold change  0.53        0.42        0.66</span></span>
+<span><span class="co">#&gt; 14 taxon_031  abundance fold change  0.53        0.42        0.67</span></span>
+<span><span class="co">#&gt; 9  taxon_123  abundance fold change  0.55        0.46        0.67</span></span>
+<span><span class="co">#&gt; 12 taxon_099  abundance fold change  0.56        0.46        0.69</span></span>
+<span><span class="co">#&gt; 21 taxon_003  abundance fold change  0.56        0.43        0.72</span></span>
+<span><span class="co">#&gt; 17 taxon_146  abundance fold change  0.57        0.45        0.71</span></span>
+<span><span class="co">#&gt; 27 taxon_089  abundance fold change  0.63        0.51        0.79</span></span>
+<span><span class="co">#&gt; 31 taxon_013  abundance fold change  0.66        0.52        0.84</span></span>
+<span><span class="co">#&gt; 33 taxon_040  abundance fold change  0.66        0.51        0.86</span></span>
+<span><span class="co">#&gt; 25 taxon_119  abundance fold change  1.61        1.30        2.00</span></span>
+<span><span class="co">#&gt; 7  taxon_079  abundance fold change  2.36        1.77        3.16</span></span>
+<span><span class="co">#&gt; 5  taxon_060 prevalence  odds ratio  0.06        0.03        0.16</span></span>
+<span><span class="co">#&gt; 2  taxon_150 prevalence  odds ratio  0.07        0.03        0.14</span></span>
+<span><span class="co">#&gt; 11 taxon_056 prevalence  odds ratio  0.10        0.04        0.22</span></span>
+<span><span class="co">#&gt; 16 taxon_092 prevalence  odds ratio  0.14        0.07        0.31</span></span>
+<span><span class="co">#&gt; 18 taxon_146 prevalence  odds ratio  0.16        0.07        0.33</span></span>
+<span><span class="co">#&gt; 20 taxon_121 prevalence  odds ratio  0.16        0.08        0.35</span></span>
+<span><span class="co">#&gt; 24 taxon_118 prevalence  odds ratio  0.17        0.08        0.38</span></span>
+<span><span class="co">#&gt; 19 taxon_123 prevalence  odds ratio  0.18        0.09        0.36</span></span>
+<span><span class="co">#&gt; 22 taxon_031 prevalence  odds ratio  0.19        0.09        0.40</span></span>
+<span><span class="co">#&gt; 26 taxon_003 prevalence  odds ratio  0.19        0.09        0.42</span></span>
+<span><span class="co">#&gt; 23 taxon_099 prevalence  odds ratio  0.23        0.12        0.45</span></span>
+<span><span class="co">#&gt; 30 taxon_089 prevalence  odds ratio  0.32        0.17        0.61</span></span>
+<span><span class="co">#&gt; 32 taxon_013 prevalence  odds ratio  0.32        0.16        0.65</span></span>
+<span><span class="co">#&gt; 35 taxon_040 prevalence  odds ratio  0.37        0.19        0.75</span></span>
+<span><span class="co">#&gt; 36 taxon_036 prevalence  odds ratio  2.95        1.35        6.44</span></span>
+<span><span class="co">#&gt; 28 taxon_119 prevalence  odds ratio  3.15        1.66        5.96</span></span>
+<span><span class="co">#&gt; 13 taxon_079 prevalence  odds ratio 12.28        4.80       31.43</span></span></code></pre></div>
+<p><strong>Q6. Which taxa should we validate first?</strong> The ranking
+by <code>lfsr</code>, smallest first, whether selected or not.</p>
+<div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ok4</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">ok4</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lfsr"</span>, <span class="st">"qval_individual"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      feature      model       coef         lfsr qval_individual</span></span>
+<span><span class="co">#&gt; 1  taxon_150  abundance -1.0417259 1.424599e-18    4.245306e-16</span></span>
+<span><span class="co">#&gt; 2  taxon_150 prevalence -2.7043426 4.767388e-13    1.430216e-10</span></span>
+<span><span class="co">#&gt; 3  taxon_060  abundance -1.0815760 2.813378e-11    4.191933e-09</span></span>
+<span><span class="co">#&gt; 4  taxon_056  abundance -0.9266255 2.984263e-10    2.964368e-08</span></span>
+<span><span class="co">#&gt; 5  taxon_060 prevalence -2.7589132 9.707789e-10    1.456168e-07</span></span>
+<span><span class="co">#&gt; 6  taxon_121  abundance -0.6644220 3.256675e-09    2.426223e-07</span></span>
+<span><span class="co">#&gt; 7  taxon_079  abundance  1.4916758 8.519835e-09    4.669597e-07</span></span>
+<span><span class="co">#&gt; 8  taxon_092  abundance -0.7614803 9.401874e-09    4.669597e-07</span></span>
+<span><span class="co">#&gt; 11 taxon_056 prevalence -2.3372075 1.423614e-08    1.423614e-06</span></span>
+<span><span class="co">#&gt; 9  taxon_123  abundance -0.6031654 2.168042e-08    9.229664e-07</span></span></code></pre></div>
+<p><strong>Q7. How likely is a large change?</strong> The posterior
+probability that the abundance changes more than two-fold per standard
+deviation of the score (|log2 effect| &gt; 1), with the normal
+approximation of the posterior.</p>
+<div class="sourceCode" id="cb25"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ab4</span> <span class="op">&lt;-</span> <span class="va">ok4</span><span class="op">[</span><span class="va">ok4</span><span class="op">$</span><span class="va">model</span> <span class="op">==</span> <span class="st">"abundance"</span>, <span class="op">]</span></span>
+<span><span class="va">delta</span> <span class="op">&lt;-</span> <span class="va">ab4</span><span class="op">$</span><span class="va">coef</span> <span class="op">-</span> <span class="va">ab4</span><span class="op">$</span><span class="va">null_hypothesis</span></span>
+<span><span class="va">ab4</span><span class="op">$</span><span class="va">p_two_fold</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="va">delta</span>, <span class="va">ab4</span><span class="op">$</span><span class="va">stderr</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="fl">1</span>, <span class="va">delta</span>, <span class="va">ab4</span><span class="op">$</span><span class="va">stderr</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ab4</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">ab4</span><span class="op">$</span><span class="va">p_two_fold</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"coef"</span>, <span class="st">"stderr"</span>, <span class="st">"p_two_fold"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="co">#&gt;      feature       coef    stderr p_two_fold</span></span>
+<span><span class="co">#&gt; 1  taxon_150 -1.0417259 0.1085455      0.996</span></span>
+<span><span class="co">#&gt; 3  taxon_060 -1.0815760 0.1882591      0.961</span></span>
+<span><span class="co">#&gt; 7  taxon_079  1.4916758 0.2133702      0.871</span></span>
+<span><span class="co">#&gt; 4  taxon_056 -0.9266255 0.1758211      0.843</span></span>
+<span><span class="co">#&gt; 8  taxon_092 -0.7614803 0.1695964      0.529</span></span>
+<span><span class="co">#&gt; 10 taxon_118 -0.6753948 0.1622106      0.324</span></span>
+<span><span class="co">#&gt; 14 taxon_031 -0.6619116 0.1707484      0.304</span></span>
+<span><span class="co">#&gt; 6  taxon_121 -0.6644220 0.1405186      0.273</span></span>
+<span><span class="co">#&gt; 21 taxon_003 -0.5926695 0.1848498      0.198</span></span>
+<span><span class="co">#&gt; 9  taxon_123 -0.6031654 0.1406890      0.150</span></span></code></pre></div>
+<p><strong>Q8. Do prevalence and abundance change together?</strong> The
+posterior of <code>lambda</code> against its prior N(0, 1) answers it
+for all taxa at once, with P(<code>lambda</code> &gt; 0 | data):</p>
+<div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot_lambda.html">bm_plot_lambda</a></span><span class="op">(</span><span class="va">fit4</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/q8-lambda-1.png" class="r-plt" alt="" width="672"></p>
+<p>Type II estimates the two parts of each taxon apart, so it gives an
+independent check: when most taxa fall in the concordant quadrants (both
+up or both down), prevalence and abundance do change together in these
+data.</p>
+<div class="sourceCode" id="cb27"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_link</a></span><span class="op">(</span><span class="va">fit2</span>, <span class="st">"score"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/q8-link-1.png" class="r-plt" alt="" width="672"></p>
+<p>The probability map places each taxon by the posterior probability
+that its effect is positive in prevalence (x) and in abundance (y),
+coloured by pattern:</p>
+<div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_probability_map</a></span><span class="op">(</span><span class="va">fit4</span>, <span class="st">"score"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/q8-map-1.png" class="r-plt" alt="" width="672"></p>
+<p>The joint posterior of both effects of each taxon gives the
+probability of each sign pattern, for example P(prevalence effect &gt;
+0, abundance effect &gt; 0 | data):</p>
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">jp4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bm_joint_probabilities.html">bm_joint_probabilities</a></span><span class="op">(</span><span class="va">fit4</span>, <span class="st">"score"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">jp4</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">jp4</span><span class="op">$</span><span class="va">p_pattern</span><span class="op">)</span>,</span>
+<span>         <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"mean_prevalence"</span>, <span class="st">"mean_abundance"</span>, <span class="st">"cor"</span>, <span class="st">"pattern"</span>, <span class="st">"p_pattern"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="co">#&gt;       feature mean_prevalence mean_abundance       cor       pattern p_pattern</span></span>
+<span><span class="co">#&gt; 149 taxon_150       -2.704343     -1.2924528 0.5687263 Both negative 1.0000000</span></span>
+<span><span class="co">#&gt; 59  taxon_060       -2.758913     -1.3323029 0.7566535 Both negative 1.0000000</span></span>
+<span><span class="co">#&gt; 55  taxon_056       -2.337207     -1.1773524 0.7227761 Both negative 1.0000000</span></span>
+<span><span class="co">#&gt; 78  taxon_079        2.508075      1.2409489 0.7904950 Both positive 0.9999999</span></span>
+<span><span class="co">#&gt; 91  taxon_092       -1.941449     -1.0122072 0.6979703 Both negative 0.9999996</span></span>
+<span><span class="co">#&gt; 122 taxon_123       -1.725684     -0.8538923 0.6289235 Both negative 0.9999991</span></span>
+<span><span class="co">#&gt; 145 taxon_146       -1.846529     -0.8173986 0.6872107 Both negative 0.9999989</span></span>
+<span><span class="co">#&gt; 120 taxon_121       -1.809300     -0.9151489 0.6485552 Both negative 0.9999984</span></span>
+<span><span class="co">#&gt; 30  taxon_031       -1.661381     -0.9126386 0.6932258 Both negative 0.9999926</span></span>
+<span><span class="co">#&gt; 117 taxon_118       -1.757519     -0.9261217 0.6975045 Both negative 0.9999919</span></span></code></pre></div>
+<p>Three contrasting taxa: <code>taxon_079</code> (clearly up),
+<code>taxon_060</code> (clearly down) and <code>taxon_024</code>, a rare
+taxon with three non-zero samples whose posterior spans the four
+quadrants. The ellipses are tilted because the link correlates the two
+effects.</p>
+<div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">three</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"taxon_079"</span>, <span class="st">"taxon_060"</span>, <span class="st">"taxon_024"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/bm_joint_probabilities.html">bm_plot_joint_posterior</a></span><span class="op">(</span><span class="va">fit4</span>, <span class="st">"score"</span>, features <span class="op">=</span> <span class="va">three</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/q8-joint-plot-1.png" class="r-plt" alt="" width="672"></p>
+<p><strong>Q9. Where does each abundance effect come from?</strong> Each
+abundance effect splits into the common effect, the part shared with the
+prevalence effect of the taxon through <code>lambda</code>
+(<code>lambda * u^P</code>) and the part that comes from its own
+abundance data.</p>
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot_decomposition.html">bm_plot_decomposition</a></span><span class="op">(</span><span class="va">fit4</span>, <span class="st">"score"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/q9-1.png" class="r-plt" alt="" width="672"></p>
+<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">fit4</span><span class="op">$</span><span class="va">decomposition</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">fit4</span><span class="op">$</span><span class="va">decomposition</span><span class="op">$</span><span class="va">shared</span><span class="op">)</span>, decreasing <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="co">#&gt;       feature  name    common     shared    specific      total reference</span></span>
+<span><span class="co">#&gt; 59  taxon_060 score 0.1900751 -1.2105769 -0.06107416 -1.0815760 0.2507269</span></span>
+<span><span class="co">#&gt; 149 taxon_150 score 0.1900751 -1.1859183 -0.04588267 -1.0417259 0.2507269</span></span>
+<span><span class="co">#&gt; 78  taxon_079 score 0.1900751  1.1693984  0.13220235  1.4916758 0.2507269</span></span>
+<span><span class="co">#&gt; 55  taxon_056 score 0.1900751 -1.0200223 -0.09667828 -0.9266255 0.2507269</span></span>
+<span><span class="co">#&gt; 91  taxon_092 score 0.1900751 -0.8411921 -0.11036329 -0.7614803 0.2507269</span></span>
+<span><span class="co">#&gt; 145 taxon_146 score 0.1900751 -0.7983010  0.04155422 -0.5666717 0.2507269</span></span>
+<span><span class="co">#&gt; 120 taxon_121 score 0.1900751 -0.7814784 -0.07301866 -0.6644220 0.2507269</span></span>
+<span><span class="co">#&gt; 117 taxon_118 score 0.1900751 -0.7580807 -0.10738915 -0.6753948 0.2507269</span></span>
+<span><span class="co">#&gt; 122 taxon_123 score 0.1900751 -0.7436955 -0.04954504 -0.6031654 0.2507269</span></span>
+<span><span class="co">#&gt; 30  taxon_031 score 0.1900751 -0.7146389 -0.13734778 -0.6619116 0.2507269</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="more-plots">More plots<a class="anchor" aria-label="anchor" href="#more-plots"></a>
+</h3>
+<p>Every plot function takes the fit (or its results table) and returns
+a ggplot object. The overview: the exposure with intervals on the left,
+the adjustment covariates as a heatmap on the right.</p>
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_summary</a></span><span class="op">(</span><span class="va">fit4</span>, n_top <span class="op">=</span> <span class="fl">25</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/plot-summary-1.png" class="r-plt" alt="" width="672"></p>
+<p>One coefficient in both parts:</p>
+<div class="sourceCode" id="cb34"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_effects</a></span><span class="op">(</span><span class="va">fit4</span>, <span class="st">"score"</span>, n_top <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/plot-effects-1.png" class="r-plt" alt="" width="672"></p>
+<p>The data behind the strongest association: the score in samples where
+the taxon is present or absent, and its abundance against the score.</p>
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">top</span> <span class="op">&lt;-</span> <span class="va">sig</span><span class="op">$</span><span class="va">feature</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.min.html" class="external-link">which.min</a></span><span class="op">(</span><span class="va">sig</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="fu"><a href="../reference/bm_plot.html">bm_plot_association</a></span><span class="op">(</span><span class="va">fit4</span>, <span class="va">top</span>, <span class="st">"score"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="bayome_files/figure-html/plot-association-1.png" class="r-plt" alt="" width="672"></p>
+<p>The same taxon in every model: how sharing information moves the
+estimate.</p>
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/do.call.html" class="external-link">do.call</a></span><span class="op">(</span><span class="va">rbind</span>, <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">ty</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="va">fits</span><span class="op">[[</span><span class="va">ty</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">results</span></span>
+<span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">feature</span> <span class="op">==</span> <span class="va">top</span> <span class="op">&amp;</span> <span class="va">r</span><span class="op">$</span><span class="va">name</span> <span class="op">==</span> <span class="st">"score"</span>,</span>
+<span>         <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lower_95"</span>, <span class="st">"upper_95"</span>, <span class="st">"lfsr"</span><span class="op">)</span><span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>type <span class="op">=</span> <span class="va">ty</span>, <span class="va">r</span><span class="op">)</span></span>
+<span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;    type      model      coef  lower_95    upper_95         lfsr</span></span>
+<span><span class="co">#&gt; 1     0  abundance -1.063834 -1.263506 -0.86416185 3.018496e-15</span></span>
+<span><span class="co">#&gt; 58    0 prevalence -1.924357 -3.663486 -0.18522693 1.505232e-02</span></span>
+<span><span class="co">#&gt; 11    I  abundance -1.062338 -1.320737 -0.80394028 3.761720e-14</span></span>
+<span><span class="co">#&gt; 56    I prevalence -1.924357 -3.663486 -0.18522691 1.505232e-02</span></span>
+<span><span class="co">#&gt; 12   II  abundance -1.065667 -1.296437 -0.83489614 3.658867e-19</span></span>
+<span><span class="co">#&gt; 51   II prevalence -1.775759 -3.451647 -0.09987087 1.891169e-02</span></span>
+<span><span class="co">#&gt; 13   IV  abundance -1.041726 -1.255080 -0.82837172 1.424599e-18</span></span>
+<span><span class="co">#&gt; 2    IV prevalence -2.704343 -3.447003 -1.96168193 4.767388e-13</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level2">
 <h2 id="reporting">Reporting<a class="anchor" aria-label="anchor" href="#reporting"></a>
 </h2>
 <p>A short checklist for a paper:</p>
 <ul>
-<li>the model type and why (<code>"IV"</code> to find associations;
-<code>"0"</code> for effect sizes), the exposure and the adjustment
-covariates;</li>
-<li>the estimated <code>lambda</code>;</li>
+<li>the model type, the exposure and the adjustment covariates;</li>
+<li>the criteria used to choose the model (DIC, WAIC, LCPO);</li>
+<li>the estimated <code>lambda</code>, with P(<code>lambda</code> &gt; 0
+| data);</li>
 <li>the number of taxa fitted in each part, and why the others were
 not;</li>
 <li>the selection rule: Benjamini–Hochberg on 2·lfsr at q ≤ 0.1, per
 coefficient and part;</li>
 <li>for each selected taxon: the part, the direction, the effect with
-its 95% credible interval (from type 0 for abundance) and the
-<code>lfsr</code>;</li>
+its 95% credible interval and the <code>lfsr</code>;</li>
 <li>the priors, if changed with <code><a href="../reference/bm_prior.html">bm_prior()</a></code>.</li>
 </ul>
 <p>See <code><a href="../reference/bayome.html">?bayome</a></code> for all the model types and the <a href="articles/hmp2.html">HMP2 example</a> for a larger, real data

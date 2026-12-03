@@ -57,8 +57,14 @@
 <div class="section level3">
 <h3 id="interface-0-0-0-9000">Interface<a class="anchor" aria-label="anchor" href="#interface-0-0-0-9000"></a></h3>
 <ul><li>Arguments, formulas and output columns follow MaAsLin3.</li>
-<li>Plots: <code><a href="../reference/bm_plot.html">bm_plot_summary()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_effects()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_link()</a></code> and <code><a href="../reference/bm_plot.html">bm_plot_association()</a></code>.</li>
+<li>Plots: <code><a href="../reference/bm_plot.html">bm_plot_summary()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_effects()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_link()</a></code>, <code><a href="../reference/bm_plot.html">bm_plot_probability_map()</a></code> and <code><a href="../reference/bm_plot.html">bm_plot_association()</a></code>. <code><a href="../reference/bm_plot.html">bm_plot_probability_map()</a></code> places each feature by the posterior probability that its effect is positive in prevalence and in abundance, and colours it by pattern (both positive, both negative, opposite directions, uncertain).</li>
+<li>The fit keeps the joint posterior of the prevalence and abundance effects of the exposure (<code>fit$joint_posterior</code>). <code><a href="../reference/bm_joint_probabilities.html">bm_joint_probabilities()</a></code> gives, for each feature, the probabilities of the four sign patterns (for example P(prevalence effect &gt; 0, abundance effect &gt; 0 | data)), and <code><a href="../reference/bm_joint_probabilities.html">bm_plot_joint_posterior()</a></code> draws the joint posterior as credible ellipses on the four shaded sign quadrants, labelling each feature with the probability of its most probable pattern (grey when it is below <code>certain</code>). With the link, the two effects are correlated.</li>
+<li>
+<code><a href="../reference/bm_plot_lambda.html">bm_plot_lambda()</a></code> draws the posterior of each link <code>lambda</code> against its prior, with P(lambda &gt; 0 | data) (<code>fit$lambda_posterior</code>).</li>
+<li>
+<code><a href="../reference/bm_plot_decomposition.html">bm_plot_decomposition()</a></code> splits the abundance effect of the exposure of each feature into the common effect, the part shared with its prevalence effect (<code>lambda * u^P</code>) and its specific part (<code>fit$decomposition</code>).</li>
 <li>Vignette with the HMP2 example data.</li>
+<li>The Get started vignette is a step-by-step tutorial on a small simulated study (50 samples, 150 taxa, a continuous exposure and four adjustment covariates): model types 0, I, II and IV, their comparison with DIC, WAIC and LCPO and against the truth, and the questions and plots of type IV.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="removed-0-0-0-9000">Removed<a class="anchor" aria-label="anchor" href="#removed-0-0-0-9000"></a></h3>

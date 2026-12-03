@@ -408,8 +408,16 @@ MIT. See
 - [`bm_plot_summary()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
   [`bm_plot_effects()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
   [`bm_plot_link()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
+  [`bm_plot_probability_map()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
   [`bm_plot_association()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
   : Plot bayome results
+- [`bm_joint_probabilities()`](https://jmartinez-minaya.github.io/bayome/reference/bm_joint_probabilities.md)
+  [`bm_plot_joint_posterior()`](https://jmartinez-minaya.github.io/bayome/reference/bm_joint_probabilities.md)
+  : Joint posterior of the prevalence and abundance effects
+- [`bm_plot_lambda()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot_lambda.md)
+  : Posterior of the prevalence-abundance link lambda
+- [`bm_plot_decomposition()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot_decomposition.md)
+  : Decomposition of the abundance effects
 
 ## Formulas
 

@@ -239,16 +239,24 @@ An object of class `bayome`: a list with `results` (one row per feature,
 coefficient and model part), `fits` (the INLA fit in `fits$joint` if
 `save_models = TRUE`), `lambda` (the estimated prevalence-abundance
 links, one per exposure coefficient; `NULL` for model types without the
-link), the processed `data` and `metadata`, the INLA `model`
-specification and the `settings`. Results columns follow MaAsLin3
-(`feature`, `metadata`, `value`, `name`, `coef`, `stderr`,
-`qval_individual`, `qval_joint`, `error`, `model`, `N`, `N_not_zero`):
-`coef` and `stderr` are the posterior mean and standard deviation. Extra
-columns: `lower_95`, `upper_95` (95% credible interval), `prob_positive`
-(posterior probability that the effect is positive), `lfsr` and
-`lfsr_joint` (local false sign rates) and `null_hypothesis` (the
-posterior mean of the reference; 0 when the coefficient was compared
-with zero).
+link), `lambda_posterior` (for each `lambda`, its posterior `marginal`,
+a `summary` and `prob_positive` = P(lambda \> 0 \| data); see
+[`bm_plot_lambda()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot_lambda.md)),
+`joint_posterior` (the joint posterior of the prevalence and abundance
+effects of the exposure, one row per feature with both parts; see
+[`bm_joint_probabilities()`](https://jmartinez-minaya.github.io/bayome/reference/bm_joint_probabilities.md)),
+`decomposition` (the abundance effect of the exposure split into its
+common, shared and specific terms; see
+[`bm_plot_decomposition()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot_decomposition.md)),
+the processed `data` and `metadata`, the INLA `model` specification and
+the `settings`. Results columns follow MaAsLin3 (`feature`, `metadata`,
+`value`, `name`, `coef`, `stderr`, `qval_individual`, `qval_joint`,
+`error`, `model`, `N`, `N_not_zero`): `coef` and `stderr` are the
+posterior mean and standard deviation. Extra columns: `lower_95`,
+`upper_95` (95% credible interval), `prob_positive` (posterior
+probability that the effect is positive), `lfsr` and `lfsr_joint` (local
+false sign rates) and `null_hypothesis` (the posterior mean of the
+reference; 0 when the coefficient was compared with zero).
 
 ## Details
 

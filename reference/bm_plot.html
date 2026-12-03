@@ -65,6 +65,8 @@ intervals are 95% posterior credible intervals.</p>
 <span></span>
 <span><span class="fu">bm_plot_link</span><span class="op">(</span><span class="va">x</span>, <span class="va">name</span>, threshold <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
 <span></span>
+<span><span class="fu">bm_plot_probability_map</span><span class="op">(</span><span class="va">x</span>, <span class="va">name</span>, prob <span class="op">=</span> <span class="fl">0.8</span>, n_labels <span class="op">=</span> <span class="fl">0</span><span class="op">)</span></span>
+<span></span>
 <span><span class="fu">bm_plot_association</span><span class="op">(</span><span class="va">x</span>, <span class="va">feature</span>, <span class="va">variable</span>, data <span class="op">=</span> <span class="va">x</span><span class="op">$</span><span class="va">data</span>, metadata <span class="op">=</span> <span class="va">x</span><span class="op">$</span><span class="va">metadata</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -100,6 +102,18 @@ coefficients.</p></dd>
 
 <dt id="arg-name">name<a class="anchor" aria-label="anchor" href="#arg-name"></a></dt>
 <dd><p>One coefficient (value of the <code>name</code> column).</p></dd>
+
+
+<dt id="arg-prob">prob<a class="anchor" aria-label="anchor" href="#arg-prob"></a></dt>
+<dd><p>Probability that defines the corners and the patterns of
+<code>bm_plot_probability_map()</code> (default 0.8): a feature is "both positive"
+when both probabilities are at least <code>prob</code>, "both negative" when both
+are at most <code>1 - prob</code>.</p></dd>
+
+
+<dt id="arg-n-labels">n_labels<a class="anchor" aria-label="anchor" href="#arg-n-labels"></a></dt>
+<dd><p>Number of features labelled in <code>bm_plot_probability_map()</code>
+(default 0): those most certain of their direction in both parts.</p></dd>
 
 
 <dt id="arg-feature">feature<a class="anchor" aria-label="anchor" href="#arg-feature"></a></dt>
@@ -143,6 +157,19 @@ and abundance in separate panels.</p></li>
 <li><p><code>bm_plot_link()</code>: prevalence effect against abundance effect of one
 coefficient, one point per feature, with the estimated link <code>lambda</code>
 in the subtitle when available.</p></li>
+<li><p><code>bm_plot_probability_map()</code>: for one coefficient, the posterior
+probability that each feature's effect is positive (above its
+reference, <code>prob_positive</code>) in the prevalence part (x) and in the
+abundance part (y), one point per feature with both parts. Features
+whose two directions both have probability at least <code>prob</code> fall in a
+shaded corner and are coloured by their pattern: both positive (green),
+both negative (blue) or opposite directions (orange); the others are
+uncertain (grey). Dashed lines at 0.05, 0.5 and 0.95. Unlike p-values,
+these are probabilities of the effects given the data. With the
+prevalence-abundance link (model types <code>"IV"</code> and <code>"V"</code>) the two parts
+inform each other, so concordant features are expected to gather in
+the concordant corners; check the pattern on a model without the link
+(types <code>"0"</code> to <code>"III"</code>).</p></li>
 <li><p><code>bm_plot_association()</code>: the data behind one feature and one metadata
 variable. Prevalence: share of samples where the feature is present in
 each level (or, for a continuous variable, the variable in samples
@@ -174,6 +201,9 @@ smallest <code>qval_individual</code>. Rows with an <code>error</code> are left 
 <span class="r-plt img"><img src="bm_plot-2.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span><span class="fu">bm_plot_link</span><span class="op">(</span><span class="va">res</span>, <span class="st">"diagnosisCD"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="bm_plot-3.png" alt="" width="700" height="433"></span>
+<span class="r-in"><span><span class="va">res</span><span class="op">$</span><span class="va">prob_positive</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="va">res</span><span class="op">$</span><span class="va">coef</span> <span class="op">/</span> <span class="fl">0.35</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">bm_plot_probability_map</span><span class="op">(</span><span class="va">res</span>, <span class="st">"diagnosisCD"</span><span class="op">)</span></span></span>
+<span class="r-plt img"><img src="bm_plot-4.png" alt="" width="700" height="433"></span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

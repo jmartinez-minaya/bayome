@@ -22,6 +22,8 @@ bm_plot_effects(x, name, n_top = 25, threshold = NULL)
 
 bm_plot_link(x, name, threshold = NULL)
 
+bm_plot_probability_map(x, name, prob = 0.8, n_labels = 0)
+
 bm_plot_association(x, feature, variable, data = x$data, metadata = x$metadata)
 ```
 
@@ -54,6 +56,18 @@ bm_plot_association(x, feature, variable, data = x$data, metadata = x$metadata)
 - name:
 
   One coefficient (value of the `name` column).
+
+- prob:
+
+  Probability that defines the corners and the patterns of
+  `bm_plot_probability_map()` (default 0.8): a feature is "both
+  positive" when both probabilities are at least `prob`, "both negative"
+  when both are at most `1 - prob`.
+
+- n_labels:
+
+  Number of features labelled in `bm_plot_probability_map()` (default
+  0): those most certain of their direction in both parts.
 
 - feature:
 
@@ -98,6 +112,20 @@ return two plots combined with patchwork.
   coefficient, one point per feature, with the estimated link `lambda`
   in the subtitle when available.
 
+- `bm_plot_probability_map()`: for one coefficient, the posterior
+  probability that each feature's effect is positive (above its
+  reference, `prob_positive`) in the prevalence part (x) and in the
+  abundance part (y), one point per feature with both parts. Features
+  whose two directions both have probability at least `prob` fall in a
+  shaded corner and are coloured by their pattern: both positive
+  (green), both negative (blue) or opposite directions (orange); the
+  others are uncertain (grey). Dashed lines at 0.05, 0.5 and 0.95.
+  Unlike p-values, these are probabilities of the effects given the
+  data. With the prevalence-abundance link (model types `"IV"` and
+  `"V"`) the two parts inform each other, so concordant features are
+  expected to gather in the concordant corners; check the pattern on a
+  model without the link (types `"0"` to `"III"`).
+
 - `bm_plot_association()`: the data behind one feature and one metadata
   variable. Prevalence: share of samples where the feature is present in
   each level (or, for a continuous variable, the variable in samples
@@ -129,4 +157,7 @@ bm_plot_summary(res)
 bm_plot_effects(res, "diagnosisCD")
 
 bm_plot_link(res, "diagnosisCD")
+
+res$prob_positive <- stats::pnorm(res$coef / 0.35)
+bm_plot_probability_map(res, "diagnosisCD")
 ```
