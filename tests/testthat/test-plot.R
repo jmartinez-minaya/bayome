@@ -98,6 +98,32 @@ test_that("bm_plot_summary puts the exposure on the left and the rest in the hea
   expect_setequal(unique(as.character(q[[2]]$data$name)), c("diagnosisCD", "reads"))
 })
 
+test_that("bm_plot_summary ranks features on the coefficient plot only", {
+  # "reads" has the strongest associations, in f04 to f10; the exposure
+  # (diagnosisCD) only in f01 to f03.
+  feats <- sprintf("f%02d", 1:10)
+  res <- expand.grid(feature = feats, name = c("diagnosisCD", "reads"),
+                     model = c("prevalence", "abundance"), stringsAsFactors = FALSE)
+  res$metadata <- ifelse(res$name == "diagnosisCD", "diagnosis", "reads")
+  res$coef <- seq_len(nrow(res)) / 10
+  strong <- (res$name == "diagnosisCD" & res$feature %in% feats[1:3]) |
+    (res$name == "reads" & res$feature %in% feats[4:10])
+  res$qval_individual <- ifelse(strong & res$name == "reads", 1e-8,
+                                ifelse(strong, 0.01, 0.5))
+  res$qval_joint <- res$qval_individual
+  res$error <- NA_character_
+  fit <- structure(list(results = res, settings = list(max_significance = 0.1,
+                                                       exposure = "diagnosis")),
+                   class = "bayome")
+  p <- bm_plot_summary(fit, n_top = 3)
+  shown <- levels(droplevels(p[[1]]$data$feature))
+  expect_setequal(shown, feats[1:3])
+  expect_setequal(shown, levels(bm_plot_effects(fit, "diagnosisCD", n_top = 3)$data$feature))
+  # the heatmap shows the other coefficients of the same features
+  expect_setequal(unique(as.character(p[[2]]$data$feature)), feats[1:3])
+  expect_setequal(unique(as.character(p[[2]]$data$name)), "reads")
+})
+
 test_that("plot helpers rank features and drop errors", {
   fit <- make_plot_fit()
   res <- .bm_plot_results(fit)

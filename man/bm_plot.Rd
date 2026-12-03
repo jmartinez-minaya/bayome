@@ -34,7 +34,8 @@ columns.}
 \item{coef_names}{Coefficients (values of the \code{name} column, such as
 \code{"diagnosisCD"}) for the coefficient plot. Default: the coefficients
 of the \code{exposure} for a fit; for a results table, the two with the smallest
-mean log q-value among the top features.}
+mean log q-value over all features. The top features are ranked on
+these coefficients.}
 
 \item{heatmap_names}{Coefficients for the heatmap. Default: all the other
 coefficients.}
@@ -110,7 +111,11 @@ abundance where present, by level or against the variable.
 }
 
 Features are ranked by \code{qval_joint} when available, otherwise by their
-smallest \code{qval_individual}. Rows with an \code{error} are left out.
+smallest \code{qval_individual}. \code{bm_plot_summary()} ranks them on the
+coefficients of its coefficient plot only (\code{coef_names}), so that it
+shows the same features as \code{bm_plot_effects()} for the same coefficient
+and \code{n_top}; the heatmap shows the other coefficients of those features.
+Rows with an \code{error} are left out.
 }
 \examples{
 res <- data.frame(

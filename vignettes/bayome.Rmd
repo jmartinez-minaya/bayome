@@ -194,7 +194,7 @@ fit1 <- bayome(counts, meta, output = NULL, formula = model_formula,
 bm_plot_summary(fit1)
 ```
 
-The summary plot shows the top taxa: the exposure on the left, with
+The summary plot shows the top taxa for the exposure: the exposure on the left, with
 intervals, filled when selected; the adjustment covariates in the heatmap on
 the right.
 

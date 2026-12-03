@@ -38,7 +38,11 @@
 #'   abundance where present, by level or against the variable.
 #'
 #' Features are ranked by `qval_joint` when available, otherwise by their
-#' smallest `qval_individual`. Rows with an `error` are left out.
+#' smallest `qval_individual`. `bm_plot_summary()` ranks them on the
+#' coefficients of its coefficient plot only (`coef_names`), so that it
+#' shows the same features as `bm_plot_effects()` for the same coefficient
+#' and `n_top`; the heatmap shows the other coefficients of those features.
+#' Rows with an `error` are left out.
 #'
 #' @param x A `bayome` object, or a data frame with the bayome results
 #'   columns.
@@ -46,7 +50,8 @@
 #' @param coef_names Coefficients (values of the `name` column, such as
 #'   `"diagnosisCD"`) for the coefficient plot. Default: the coefficients
 #'   of the `exposure` for a fit; for a results table, the two with the smallest
-#'   mean log q-value among the top features.
+#'   mean log q-value over all features. The top features are ranked on
+#'   these coefficients.
 #' @param heatmap_names Coefficients for the heatmap. Default: all the other
 #'   coefficients.
 #' @param name One coefficient (value of the `name` column).
@@ -99,18 +104,11 @@ bm_plot_summary <- function(x, n_top = 30, coef_names = NULL,
                             heatmap_names = NULL, threshold = NULL) {
   res <- .bm_plot_results(x)
   threshold <- .bm_plot_threshold(x, threshold)
-  if (!is.null(coef_names) || !is.null(heatmap_names)) {
-    wanted <- c(coef_names, heatmap_names)
-    miss <- setdiff(wanted, res$name)
-    if (length(miss)) {
-      stop(sprintf("Coefficient(s) not found in the results: %s.",
-                   paste(miss, collapse = ", ")), call. = FALSE)
-    }
-    # With only coef_names, the other coefficients still go to the heatmap.
-    if (!is.null(heatmap_names)) res <- res[res$name %in% wanted, , drop = FALSE]
+  miss <- setdiff(c(coef_names, heatmap_names), res$name)
+  if (length(miss)) {
+    stop(sprintf("Coefficient(s) not found in the results: %s.",
+                 paste(miss, collapse = ", ")), call. = FALSE)
   }
-  top <- .bm_top_features(res, n_top)
-  res <- res[res$feature %in% top, , drop = FALSE]
 
   # Default: the exposure of a fit goes to the coefficient plot.
   exposure <- if (inherits(x, "bayome")) x$settings$exposure else NULL
@@ -119,11 +117,21 @@ bm_plot_summary <- function(x, n_top = 30, coef_names = NULL,
     if (!length(coef_names)) coef_names <- NULL
   }
   if (is.null(coef_names)) {
+    # the two with the smallest mean log q-value over all features
     q <- pmax(.bm_rank_q(res), 1e-300)
     mlq <- sort(tapply(log(q), res$name, mean, na.rm = TRUE))
     coef_names <- utils::head(setdiff(names(mlq), heatmap_names), 2)
   }
   if (is.null(heatmap_names)) heatmap_names <- setdiff(unique(res$name), coef_names)
+
+  # The top features are those of the coefficient plot, so that it shows
+  # the same features as bm_plot_effects(); the heatmap shows the other
+  # coefficients of those features. Without a coefficient plot, the heatmap
+  # coefficients rank them.
+  rank_names <- if (length(coef_names)) coef_names else heatmap_names
+  top <- .bm_top_features(res[res$name %in% rank_names, , drop = FALSE], n_top)
+  res <- res[res$feature %in% top & res$name %in% c(coef_names, heatmap_names), ,
+             drop = FALSE]
 
   # Features ordered by their effect on the first coefficient plotted.
   first <- res[res$name == c(coef_names, heatmap_names)[1], , drop = FALSE]

@@ -39,6 +39,12 @@
 * Arguments, formulas and output columns follow MaAsLin3.
 * Plots: `bm_plot_summary()`, `bm_plot_effects()`, `bm_plot_link()`,
   `bm_plot_probability_map()` and `bm_plot_association()`.
+  `bm_plot_summary()` ranks the top features on the coefficients of its
+  coefficient plot (`coef_names`) only, so that it shows the same features
+  as `bm_plot_effects()`; the heatmap shows the other coefficients of those
+  features. Before, covariates with many strong associations (such as
+  sequencing depth) could fill the top with features unrelated to the
+  exposure.
   `bm_plot_probability_map()` places each feature by the posterior
   probability that its effect is positive in prevalence and in abundance,
   and colours it by pattern (both positive, both negative, opposite
