@@ -100,7 +100,7 @@
 <p><code>output</code> gets <code>all_results.tsv</code> and <code>significant_results.tsv</code>. Use <code>output = NULL</code> to keep the results in R only.</p>
 <p>Plots (ggplot2 objects):</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="reference/bm_plot.html">bm_plot_summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>                              <span class="co"># top features, all coefficients</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="reference/bm_plot.html">bm_plot_summary</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>                              <span class="co"># top features of the exposure, all coefficients</span></span>
 <span><span class="fu"><a href="reference/bm_plot.html">bm_plot_effects</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"diagnosisCD"</span><span class="op">)</span>               <span class="co"># effects with credible intervals</span></span>
 <span><span class="fu"><a href="reference/bm_plot.html">bm_plot_link</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"diagnosisCD"</span><span class="op">)</span>                  <span class="co"># prevalence vs abundance effects</span></span>
 <span><span class="fu"><a href="reference/bm_plot.html">bm_plot_association</a></span><span class="op">(</span><span class="va">fit</span>, <span class="st">"Faecalibacterium_prausnitzii"</span>, <span class="st">"diagnosis"</span><span class="op">)</span>  <span class="co"># the data</span></span></code></pre></div>

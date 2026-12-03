@@ -42,7 +42,8 @@ bm_plot_association(x, feature, variable, data = x$data, metadata = x$metadata)
   Coefficients (values of the `name` column, such as `"diagnosisCD"`)
   for the coefficient plot. Default: the coefficients of the `exposure`
   for a fit; for a results table, the two with the smallest mean log
-  q-value among the top features.
+  q-value over all features. The top features are ranked on these
+  coefficients.
 
 - heatmap_names:
 
@@ -133,7 +134,11 @@ return two plots combined with patchwork.
   abundance where present, by level or against the variable.
 
 Features are ranked by `qval_joint` when available, otherwise by their
-smallest `qval_individual`. Rows with an `error` are left out.
+smallest `qval_individual`. `bm_plot_summary()` ranks them on the
+coefficients of its coefficient plot only (`coef_names`), so that it
+shows the same features as `bm_plot_effects()` for the same coefficient
+and `n_top`; the heatmap shows the other coefficients of those features.
+Rows with an `error` are left out.
 
 ## Author
 

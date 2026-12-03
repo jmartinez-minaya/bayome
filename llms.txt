@@ -69,7 +69,7 @@ Plots (ggplot2 objects):
 
 ``` r
 
-bm_plot_summary(fit)                              # top features, all coefficients
+bm_plot_summary(fit)                              # top features of the exposure, all coefficients
 bm_plot_effects(fit, "diagnosisCD")               # effects with credible intervals
 bm_plot_link(fit, "diagnosisCD")                  # prevalence vs abundance effects
 bm_plot_association(fit, "Faecalibacterium_prausnitzii", "diagnosis")  # the data

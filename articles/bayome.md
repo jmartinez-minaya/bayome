@@ -197,12 +197,12 @@ head(res0[order(res0$lfsr), c("feature", "model", "coef", "lower_95", "upper_95"
                               "lfsr", "qval_individual", "N_not_zero")], 10)
 #>      feature     model       coef   lower_95   upper_95         lfsr
 #> 1  taxon_150 abundance -1.0638339 -1.2635059 -0.8641618 3.018496e-15
-#> 4  taxon_121 abundance -0.7477004 -1.0836695 -0.4117313 7.290898e-07
-#> 3  taxon_060 abundance -1.1880074 -1.4890677 -0.8869471 7.610376e-07
+#> 4  taxon_121 abundance -0.7477004 -1.0836695 -0.4117313 7.290900e-07
+#> 3  taxon_060 abundance -1.1880074 -1.4890677 -0.8869471 7.610377e-07
 #> 5  taxon_123 abundance -0.6569291 -0.9793928 -0.3344655 3.629829e-06
 #> 7  taxon_079 abundance  1.8965258  1.3540368  2.4390148 7.025615e-06
-#> 6  taxon_056 abundance -1.0362256 -1.4378446 -0.6346066 7.859479e-06
-#> 8  taxon_118 abundance -0.8362512 -1.2694034 -0.4030991 9.950746e-06
+#> 6  taxon_056 abundance -1.0362256 -1.4378446 -0.6346066 7.859480e-06
+#> 8  taxon_118 abundance -0.8362512 -1.2694034 -0.4030991 9.950744e-06
 #> 9  taxon_119 abundance  1.3639185  0.8962728  1.8315643 1.593117e-05
 #> 11 taxon_092 abundance -1.0593167 -1.5861230 -0.5325104 2.800419e-05
 #> 12 taxon_099 abundance -0.7488048 -1.1628412 -0.3347683 5.030028e-05
@@ -213,9 +213,9 @@ head(res0[order(res0$lfsr), c("feature", "model", "coef", "lower_95", "upper_95"
 #> 5     2.214196e-04         35
 #> 7     3.196188e-04         20
 #> 6     3.196188e-04         19
-#> 8     3.468546e-04         42
+#> 8     3.468545e-04         42
 #> 9     4.859007e-04         37
-#> 11    7.592246e-04         27
+#> 11    7.592247e-04         27
 #> 12    1.227327e-03         26
 ```
 
@@ -250,9 +250,9 @@ bm_plot_summary(fit1)
 
 ![](bayome_files/figure-html/fit1-1.png)
 
-The summary plot shows the top taxa: the exposure on the left, with
-intervals, filled when selected; the adjustment covariates in the
-heatmap on the right.
+The summary plot shows the top taxa for the exposure: the exposure on
+the left, with intervals, filled when selected; the adjustment
+covariates in the heatmap on the right.
 
 ## 4. Model type II: + pooled adjustment effects
 
@@ -280,15 +280,15 @@ pulled close to their common value.
 ``` r
 
 fit2$fits$joint$summary.hyperpar[, c("mean", "0.025quant", "0.975quant")]
-#>                                        mean 0.025quant 0.975quant
-#> Precision for gP_age              52.472535  13.944972  162.56137
-#> Precision for gA_age              93.236410  37.349750  212.74196
-#> Precision for gP_sexmale          18.655593   4.192583   66.06674
-#> Precision for gA_sexmale        1038.431686  36.509257 6733.04960
-#> Precision for gP_bmi              11.586295   6.171788   20.64432
-#> Precision for gA_bmi              31.370442  18.605916   50.19856
-#> Precision for gP_antibioticsyes    8.812720   2.258759   27.72985
-#> Precision for gA_antibioticsyes    5.225479   3.137860    8.27620
+#>                                        mean 0.025quant  0.975quant
+#> Precision for gP_age              52.400415  13.912681  162.281046
+#> Precision for gA_age              93.248982  37.345429  212.809105
+#> Precision for gP_sexmale          18.735404   4.200298   66.525673
+#> Precision for gA_sexmale        1045.644020  36.483422 6786.276155
+#> Precision for gP_bmi              11.586201   6.172156   20.643737
+#> Precision for gA_bmi              31.370234  18.606830   50.196888
+#> Precision for gP_antibioticsyes    8.783746   2.254103   27.581419
+#> Precision for gA_antibioticsyes    5.225453   3.137832    8.275781
 ```
 
 ## 5. Model type IV: + pooled exposure effects and the link `lambda`
@@ -325,7 +325,7 @@ when present.
 
 fit4$lambda
 #>     score 
-#> 0.4518665
+#> 0.4517741
 ```
 
 All hyperparameters: `lambda`, the spread of the score effects and of
@@ -334,17 +334,17 @@ the adjustment effects.
 ``` r
 
 fit4$fits$joint$summary.hyperpar[, c("mean", "0.025quant", "0.975quant")]
-#>                                       mean 0.025quant   0.975quant
-#> Precision for eA_score           70.126982 20.6801318  201.3471323
-#> Precision for gP_age             48.931084 13.5269227  146.7539953
-#> Precision for gA_age            107.407493 36.4911834  283.3944263
-#> Precision for gP_sexmale         21.767158  4.3964942   82.7742820
-#> Precision for gA_sexmale        728.218958 38.9773230 4532.9111348
-#> Precision for gP_bmi             11.411786  6.0569886   20.2340180
-#> Precision for gA_bmi             29.638763 17.6784779   46.4799466
-#> Precision for gP_antibioticsyes   9.452081  2.3836807   30.5654789
-#> Precision for gA_antibioticsyes   5.267626  3.1505823    8.2848635
-#> Beta for dPc_score                0.457207  0.3741406    0.5457089
+#>                                        mean 0.025quant   0.975quant
+#> Precision for eA_score            70.454272 21.2930115 2.021528e+02
+#> Precision for gP_age              50.806665 14.1135989 1.556747e+02
+#> Precision for gA_age              98.091218 37.1057374 2.281279e+02
+#> Precision for gP_sexmale          21.290103  4.3666552 8.021549e+01
+#> Precision for gA_sexmale        4328.139086 28.3184309 2.778336e+04
+#> Precision for gP_bmi              11.411224  6.0947567 2.031720e+01
+#> Precision for gA_bmi              29.384436 17.5724328 4.625411e+01
+#> Precision for gP_antibioticsyes   10.090645  2.4327439 3.425492e+01
+#> Precision for gA_antibioticsyes    5.248814  3.1573737 8.249100e+00
+#> Beta for dPc_score                 0.456975  0.3737395 5.455057e-01
 ```
 
 ## 6. Compare the models
@@ -364,31 +364,31 @@ each part.
 cmp <- bm_compare("0" = fit0, I = fit1, II = fit2, IV = fit4)
 #> Criteria are compared on the features that all fits have in each part; mlik covers each fit's own data and is not comparable.
 cmp[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
-#>    model       part features       DIC      WAIC      LCPO      dDIC      dWAIC
-#> 1      0 prevalence      150  8316.258  8460.816 0.5683042 359.88754  480.41711
-#> 2      I prevalence      150  8316.258  8460.816 0.5683042 359.88754  480.41711
-#> 3     II prevalence      150  7997.062  8019.625 0.5350207  40.69151   39.22645
-#> 4     IV prevalence      150  7956.371  7980.399 0.5322551   0.00000    0.00000
-#> 5      0  abundance      122  8636.362  8636.864 1.3546489 180.05902  182.54484
-#> 6      I  abundance      122  9091.527  9096.038 1.4217952 635.22442  641.71890
-#> 7     II  abundance      122  8576.819  8577.984 1.3219482 120.51660  123.66407
-#> 8     IV  abundance      122  8456.303  8454.320 1.3002398   0.00000    0.00000
-#> 9      0      total       NA 16952.620 17097.680 0.8063933 539.94656  662.96194
-#> 10     I      total       NA 17407.785 17556.854 0.8267239 995.11196 1122.13601
-#> 11    II      total       NA 16573.881 16597.609 0.7732863 161.20811  162.89052
-#> 12    IV      total       NA 16412.673 16434.718 0.7647852   0.00000    0.00000
+#>    model       part features       DIC      WAIC      LCPO     dDIC      dWAIC
+#> 1      0 prevalence      150  8316.258  8460.816 0.5683042 359.9018  480.37950
+#> 2      I prevalence      150  8316.258  8460.816 0.5683042 359.9018  480.37950
+#> 3     II prevalence      150  7997.062  8019.626 0.5350207  40.7062   39.18945
+#> 4     IV prevalence      150  7956.356  7980.436 0.5322590   0.0000    0.00000
+#> 5      0  abundance      122  8636.362  8636.864 1.3546489 181.2758  182.93774
+#> 6      I  abundance      122  9091.527  9096.038 1.4217952 636.4413  642.11180
+#> 7     II  abundance      122  8576.818  8577.982 1.3219479 121.7320  124.05545
+#> 8     IV  abundance      122  8455.086  8453.927 1.3002029   0.0000    0.00000
+#> 9      0      total       NA 16952.620 17097.680 0.8063933 541.1777  663.31724
+#> 10     I      total       NA 17407.785 17556.854 0.8267239 996.3431 1122.49131
+#> 11    II      total       NA 16573.880 16597.608 0.7732862 162.4382  163.24490
+#> 12    IV      total       NA 16411.442 16434.363 0.7647767   0.0000    0.00000
 #>          dLCPO
-#> 1  0.036049064
-#> 2  0.036049064
-#> 3  0.002765534
+#> 1  0.036045224
+#> 2  0.036045223
+#> 3  0.002761741
 #> 4  0.000000000
-#> 5  0.054409098
-#> 6  0.121555458
-#> 7  0.021708467
+#> 5  0.054445970
+#> 6  0.121592330
+#> 7  0.021745043
 #> 8  0.000000000
-#> 9  0.041608107
-#> 10 0.061938654
-#> 11 0.008501067
+#> 9  0.041616594
+#> 10 0.061947141
+#> 11 0.008509497
 #> 12 0.000000000
 ```
 
@@ -400,25 +400,25 @@ the taxa they fit:
 
 cmp2 <- bm_compare(I = fit1, II = fit2, IV = fit4)
 cmp2[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
-#>   model       part features       DIC      WAIC      LCPO       dDIC      dWAIC
-#> 1     I prevalence      150  8316.258  8460.816 0.5683042  359.88754  480.41711
-#> 2    II prevalence      150  7997.062  8019.625 0.5350207   40.69151   39.22645
-#> 3    IV prevalence      150  7956.371  7980.399 0.5322551    0.00000    0.00000
-#> 4     I  abundance      149  9580.413  9546.452 1.4458889  688.59348  653.06553
-#> 5    II  abundance      149  9021.518  9022.720 1.3326998  129.69876  129.33305
-#> 6    IV  abundance      149  8891.820  8893.387 1.3081813    0.00000    0.00000
-#> 7     I      total       NA 17896.671 18007.268 0.8424891 1048.48102 1133.48264
-#> 8    II      total       NA 17018.580 17042.345 0.7842406  170.39027  168.55949
-#> 9    IV      total       NA 16848.190 16873.785 0.7746787    0.00000    0.00000
+#>   model       part features       DIC      WAIC      LCPO      dDIC      dWAIC
+#> 1     I prevalence      150  8316.258  8460.816 0.5683042  359.9018  480.37950
+#> 2    II prevalence      150  7997.062  8019.626 0.5350207   40.7062   39.18945
+#> 3    IV prevalence      150  7956.356  7980.436 0.5322590    0.0000    0.00000
+#> 4     I  abundance      149  9580.413  9546.452 1.4458889  689.9446  653.44623
+#> 5    II  abundance      149  9021.517  9022.718 1.3326995  131.0484  129.71218
+#> 6    IV  abundance      149  8890.468  8893.006 1.3081586    0.0000    0.00000
+#> 7     I      total       NA 17896.671 18007.268 0.8424891 1049.8464 1133.82573
+#> 8    II      total       NA 17018.579 17042.344 0.7842405  171.7546  168.90162
+#> 9    IV      total       NA 16846.825 16873.442 0.7746743    0.0000    0.00000
 #>         dLCPO
-#> 1 0.036049064
-#> 2 0.002765534
+#> 1 0.036045223
+#> 2 0.002761741
 #> 3 0.000000000
-#> 4 0.137707649
-#> 5 0.024518560
+#> 4 0.137730320
+#> 5 0.024540921
 #> 6 0.000000000
-#> 7 0.067810382
-#> 8 0.009561859
+#> 7 0.067814825
+#> 8 0.009566237
 #> 9 0.000000000
 ```
 
@@ -513,73 +513,73 @@ sig <- ok4[ok4$qval_individual <= 0.1, ]
 sig[order(sig$model, sig$lfsr), c("feature", "model", "coef", "lower_95", "upper_95",
                                   "lfsr", "qval_individual")]
 #>      feature      model       coef   lower_95     upper_95         lfsr
-#> 1  taxon_150  abundance -1.0417259 -1.2550801 -0.828371720 1.424599e-18
-#> 3  taxon_060  abundance -1.0815760 -1.4516994 -0.711452669 2.813378e-11
-#> 4  taxon_056  abundance -0.9266255 -1.2724749 -0.580776123 2.984263e-10
-#> 6  taxon_121  abundance -0.6644220 -0.9406551 -0.388188902 3.256675e-09
-#> 7  taxon_079  abundance  1.4916758  1.0727706  1.910581031 8.519835e-09
-#> 8  taxon_092  abundance -0.7614803 -1.0950066 -0.427953999 9.401874e-09
-#> 9  taxon_123  abundance -0.6031654 -0.8798385 -0.326492375 2.168042e-08
-#> 10 taxon_118  abundance -0.6753948 -0.9942838 -0.356505726 3.411945e-08
-#> 12 taxon_099  abundance -0.5782932 -0.8640048 -0.292581590 8.777584e-08
-#> 14 taxon_031  abundance -0.6619116 -0.9980384 -0.325784939 2.326156e-07
-#> 17 taxon_146  abundance -0.5666717 -0.8930614 -0.240281957 1.231368e-06
-#> 21 taxon_003  abundance -0.5926695 -0.9562217 -0.229117237 5.184301e-06
-#> 25 taxon_119  abundance  0.9378339  0.6270930  1.248574774 1.312417e-05
-#> 27 taxon_089  abundance -0.4053790 -0.7260970 -0.084661015 4.752485e-05
-#> 31 taxon_013  abundance -0.3440090 -0.6951684  0.007150437 5.358107e-04
-#> 33 taxon_040  abundance -0.3529878 -0.7341212  0.028145533 1.032818e-03
-#> 2  taxon_150 prevalence -2.7043426 -3.4470032 -1.961681934 4.767388e-13
-#> 5  taxon_060 prevalence -2.7589132 -3.6597479 -1.858078496 9.707789e-10
-#> 11 taxon_056 prevalence -2.3372075 -3.1624982 -1.511916762 1.423614e-08
-#> 13 taxon_079 prevalence  2.5080748  1.5683395  3.447810057 8.430691e-08
-#> 16 taxon_092 prevalence -1.9414485 -2.7088792 -1.174017806 3.555218e-07
-#> 18 taxon_146 prevalence -1.8465288 -2.5975470 -1.095510588 7.215266e-07
-#> 19 taxon_123 prevalence -1.7256843 -2.4330159 -1.018352807 8.688993e-07
-#> 20 taxon_121 prevalence -1.8092996 -2.5704533 -1.048145915 1.589283e-06
-#> 22 taxon_031 prevalence -1.6613809 -2.4129438 -0.909817966 7.366811e-06
-#> 24 taxon_118 prevalence -1.7575194 -2.5565298 -0.958509015 8.119412e-06
-#> 23 taxon_099 prevalence -1.4699722 -2.1398693 -0.800075085 8.509186e-06
-#> 26 taxon_003 prevalence -1.6457254 -2.4347602 -0.856690649 2.175678e-05
-#> 28 taxon_119 prevalence  1.1476406  0.5097174  1.785563867 2.109222e-04
-#> 30 taxon_089 prevalence -1.1414227 -1.7939196 -0.488925795 3.033574e-04
-#> 32 taxon_013 prevalence -1.1332158 -1.8329060 -0.433525726 7.508590e-04
-#> 35 taxon_040 prevalence -0.9831927 -1.6735975 -0.292787809 2.626072e-03
-#> 36 taxon_036 prevalence  1.0808601  0.2990660  1.862654242 3.366954e-03
+#> 1  taxon_150  abundance -1.0417519 -1.2550169 -0.828486886 1.415853e-18
+#> 3  taxon_060  abundance -1.0824144 -1.4518350 -0.712993687 2.790293e-11
+#> 4  taxon_056  abundance -0.9272727 -1.2728261 -0.581719292 3.035261e-10
+#> 6  taxon_121  abundance -0.6648192 -0.9407200 -0.388918362 3.363624e-09
+#> 7  taxon_079  abundance  1.4935807  1.0750946  1.912066845 8.067935e-09
+#> 8  taxon_092  abundance -0.7624940 -1.0958467 -0.429141283 9.318895e-09
+#> 9  taxon_123  abundance -0.6032536 -0.8798075 -0.326699659 2.255063e-08
+#> 10 taxon_118  abundance -0.6763506 -0.9947269 -0.357974232 3.301193e-08
+#> 12 taxon_099  abundance -0.5791697 -0.8648515 -0.293487841 8.887892e-08
+#> 14 taxon_031  abundance -0.6629318 -0.9989723 -0.326891395 2.316684e-07
+#> 17 taxon_146  abundance -0.5665629 -0.8926932 -0.240432458 1.236353e-06
+#> 21 taxon_003  abundance -0.5935733 -0.9571135 -0.230033100 5.138112e-06
+#> 25 taxon_119  abundance  0.9395751  0.6287015  1.250448667 1.277843e-05
+#> 27 taxon_089  abundance -0.4061332 -0.7270248 -0.085241540 4.735140e-05
+#> 31 taxon_013  abundance -0.3441867 -0.6955927  0.007219308 5.395160e-04
+#> 33 taxon_040  abundance -0.3553918 -0.7369411  0.026157511 1.004341e-03
+#> 2  taxon_150 prevalence -2.7036205 -3.4486834 -1.958557495 5.712495e-13
+#> 5  taxon_060 prevalence -2.7595068 -3.6603605 -1.858653146 9.638358e-10
+#> 11 taxon_056 prevalence -2.3366432 -3.1622918 -1.510994619 1.454434e-08
+#> 13 taxon_079 prevalence  2.5093397  1.5696756  3.449003802 8.293383e-08
+#> 16 taxon_092 prevalence -1.9411507 -2.7089234 -1.173378013 3.609936e-07
+#> 18 taxon_146 prevalence -1.8473620 -2.5987495 -1.095974519 7.222321e-07
+#> 19 taxon_123 prevalence -1.7250420 -2.4332538 -1.016830274 9.029020e-07
+#> 20 taxon_121 prevalence -1.8086578 -2.5708993 -1.046416251 1.654605e-06
+#> 22 taxon_031 prevalence -1.6605365 -2.4122813 -0.908791709 7.476357e-06
+#> 24 taxon_118 prevalence -1.7571440 -2.5566039 -0.957684018 8.243137e-06
+#> 23 taxon_099 prevalence -1.4688737 -2.1393199 -0.798427420 8.771571e-06
+#> 26 taxon_003 prevalence -1.6460055 -2.4353747 -0.856636402 2.185414e-05
+#> 28 taxon_119 prevalence  1.1472147  0.5091048  1.785324652 2.127935e-04
+#> 30 taxon_089 prevalence -1.1406040 -1.7932351 -0.487972764 3.069132e-04
+#> 32 taxon_013 prevalence -1.1329037 -1.8328221 -0.432985245 7.558145e-04
+#> 35 taxon_040 prevalence -0.9842919 -1.6747946 -0.293789164 2.604049e-03
+#> 36 taxon_036 prevalence  1.0809722  0.2991383  1.862806028 3.365501e-03
 #>    qval_individual
-#> 1     4.245306e-16
-#> 3     4.191933e-09
-#> 4     2.964368e-08
-#> 6     2.426223e-07
-#> 7     4.669597e-07
-#> 8     4.669597e-07
-#> 9     9.229664e-07
-#> 10    1.270949e-06
-#> 12    2.906355e-06
-#> 14    6.931944e-06
-#> 17    3.335887e-05
-#> 21    1.287435e-04
-#> 25    3.008464e-04
-#> 27    1.011600e-03
-#> 31    1.064477e-02
-#> 33    1.923624e-02
-#> 2     1.430216e-10
-#> 5     1.456168e-07
-#> 11    1.423614e-06
-#> 13    6.323018e-06
-#> 16    2.133131e-05
-#> 18    3.607633e-05
-#> 19    3.723854e-05
-#> 20    5.959813e-05
-#> 22    2.320687e-04
-#> 24    2.320687e-04
-#> 23    2.320687e-04
-#> 26    5.439196e-04
-#> 28    4.867435e-03
-#> 30    6.500516e-03
-#> 32    1.501718e-02
-#> 35    4.923884e-02
-#> 36    5.941683e-02
+#> 1     4.219241e-16
+#> 3     4.157537e-09
+#> 4     3.015026e-08
+#> 6     2.505900e-07
+#> 7     4.628384e-07
+#> 8     4.628384e-07
+#> 9     9.600125e-07
+#> 10    1.229694e-06
+#> 12    2.942880e-06
+#> 14    6.903718e-06
+#> 17    3.349392e-05
+#> 21    1.275965e-04
+#> 25    2.929209e-04
+#> 27    1.007908e-03
+#> 31    1.071838e-02
+#> 33    1.870585e-02
+#> 2     1.713748e-10
+#> 5     1.445754e-07
+#> 11    1.454434e-06
+#> 13    6.220037e-06
+#> 16    2.165961e-05
+#> 18    3.611160e-05
+#> 19    3.869580e-05
+#> 20    6.204767e-05
+#> 22    2.392247e-04
+#> 24    2.392247e-04
+#> 23    2.392247e-04
+#> 26    5.463534e-04
+#> 28    4.910620e-03
+#> 30    6.576711e-03
+#> 32    1.511629e-02
+#> 35    4.882593e-02
+#> 36    5.939119e-02
 ```
 
 **Q2. In which direction?** `prob_positive` is the posterior probability
@@ -648,9 +648,9 @@ size[order(size$model, size$ratio),
 #> 17 taxon_146  abundance fold change  0.57        0.45        0.71
 #> 27 taxon_089  abundance fold change  0.63        0.51        0.79
 #> 31 taxon_013  abundance fold change  0.66        0.52        0.84
-#> 33 taxon_040  abundance fold change  0.66        0.51        0.86
+#> 33 taxon_040  abundance fold change  0.66        0.50        0.86
 #> 25 taxon_119  abundance fold change  1.61        1.30        2.00
-#> 7  taxon_079  abundance fold change  2.36        1.77        3.16
+#> 7  taxon_079  abundance fold change  2.37        1.77        3.16
 #> 5  taxon_060 prevalence  odds ratio  0.06        0.03        0.16
 #> 2  taxon_150 prevalence  odds ratio  0.07        0.03        0.14
 #> 11 taxon_056 prevalence  odds ratio  0.10        0.04        0.22
@@ -667,7 +667,7 @@ size[order(size$model, size$ratio),
 #> 35 taxon_040 prevalence  odds ratio  0.37        0.19        0.75
 #> 36 taxon_036 prevalence  odds ratio  2.95        1.35        6.44
 #> 28 taxon_119 prevalence  odds ratio  3.15        1.66        5.96
-#> 13 taxon_079 prevalence  odds ratio 12.28        4.80       31.43
+#> 13 taxon_079 prevalence  odds ratio 12.30        4.81       31.47
 ```
 
 **Q6. Which taxa should we validate first?** The ranking by `lfsr`,
@@ -677,16 +677,16 @@ smallest first, whether selected or not.
 
 head(ok4[order(ok4$lfsr), c("feature", "model", "coef", "lfsr", "qval_individual")], 10)
 #>      feature      model       coef         lfsr qval_individual
-#> 1  taxon_150  abundance -1.0417259 1.424599e-18    4.245306e-16
-#> 2  taxon_150 prevalence -2.7043426 4.767388e-13    1.430216e-10
-#> 3  taxon_060  abundance -1.0815760 2.813378e-11    4.191933e-09
-#> 4  taxon_056  abundance -0.9266255 2.984263e-10    2.964368e-08
-#> 5  taxon_060 prevalence -2.7589132 9.707789e-10    1.456168e-07
-#> 6  taxon_121  abundance -0.6644220 3.256675e-09    2.426223e-07
-#> 7  taxon_079  abundance  1.4916758 8.519835e-09    4.669597e-07
-#> 8  taxon_092  abundance -0.7614803 9.401874e-09    4.669597e-07
-#> 11 taxon_056 prevalence -2.3372075 1.423614e-08    1.423614e-06
-#> 9  taxon_123  abundance -0.6031654 2.168042e-08    9.229664e-07
+#> 1  taxon_150  abundance -1.0417519 1.415853e-18    4.219241e-16
+#> 2  taxon_150 prevalence -2.7036205 5.712495e-13    1.713748e-10
+#> 3  taxon_060  abundance -1.0824144 2.790293e-11    4.157537e-09
+#> 4  taxon_056  abundance -0.9272727 3.035261e-10    3.015026e-08
+#> 5  taxon_060 prevalence -2.7595068 9.638358e-10    1.445754e-07
+#> 6  taxon_121  abundance -0.6648192 3.363624e-09    2.505900e-07
+#> 7  taxon_079  abundance  1.4935807 8.067935e-09    4.628384e-07
+#> 8  taxon_092  abundance -0.7624940 9.318895e-09    4.628384e-07
+#> 11 taxon_056 prevalence -2.3366432 1.454434e-08    1.454434e-06
+#> 9  taxon_123  abundance -0.6032536 2.255063e-08    9.600125e-07
 ```
 
 **Q7. How likely is a large change?** The posterior probability that the
@@ -700,16 +700,16 @@ delta <- ab4$coef - ab4$null_hypothesis
 ab4$p_two_fold <- round(pnorm(-1, delta, ab4$stderr) + 1 - pnorm(1, delta, ab4$stderr), 3)
 head(ab4[order(-ab4$p_two_fold), c("feature", "coef", "stderr", "p_two_fold")], 10)
 #>      feature       coef    stderr p_two_fold
-#> 1  taxon_150 -1.0417259 0.1085455      0.996
-#> 3  taxon_060 -1.0815760 0.1882591      0.961
-#> 7  taxon_079  1.4916758 0.2133702      0.871
-#> 4  taxon_056 -0.9266255 0.1758211      0.843
-#> 8  taxon_092 -0.7614803 0.1695964      0.529
-#> 10 taxon_118 -0.6753948 0.1622106      0.324
-#> 14 taxon_031 -0.6619116 0.1707484      0.304
-#> 6  taxon_121 -0.6644220 0.1405186      0.273
-#> 21 taxon_003 -0.5926695 0.1848498      0.198
-#> 9  taxon_123 -0.6031654 0.1406890      0.150
+#> 1  taxon_150 -1.0417519 0.1084996      0.996
+#> 3  taxon_060 -1.0824144 0.1878871      0.962
+#> 7  taxon_079  1.4935807 0.2131492      0.873
+#> 4  taxon_056 -0.9272727 0.1756581      0.845
+#> 8  taxon_092 -0.7624940 0.1694983      0.531
+#> 10 taxon_118 -0.6763506 0.1619489      0.326
+#> 14 taxon_031 -0.6629318 0.1706920      0.307
+#> 6  taxon_121 -0.6648192 0.1403488      0.274
+#> 21 taxon_003 -0.5935733 0.1848330      0.200
+#> 9  taxon_123 -0.6032536 0.1406275      0.150
 ```
 
 **Q8. Do prevalence and abundance change together?** The posterior of
@@ -756,16 +756,16 @@ jp4 <- bm_joint_probabilities(fit4, "score")
 head(jp4[order(-jp4$p_pattern),
          c("feature", "mean_prevalence", "mean_abundance", "cor", "pattern", "p_pattern")], 10)
 #>       feature mean_prevalence mean_abundance       cor       pattern p_pattern
-#> 149 taxon_150       -2.704343     -1.2924528 0.5687263 Both negative 1.0000000
-#> 59  taxon_060       -2.758913     -1.3323029 0.7566535 Both negative 1.0000000
-#> 55  taxon_056       -2.337207     -1.1773524 0.7227761 Both negative 1.0000000
-#> 78  taxon_079        2.508075      1.2409489 0.7904950 Both positive 0.9999999
-#> 91  taxon_092       -1.941449     -1.0122072 0.6979703 Both negative 0.9999996
-#> 122 taxon_123       -1.725684     -0.8538923 0.6289235 Both negative 0.9999991
-#> 145 taxon_146       -1.846529     -0.8173986 0.6872107 Both negative 0.9999989
-#> 120 taxon_121       -1.809300     -0.9151489 0.6485552 Both negative 0.9999984
-#> 30  taxon_031       -1.661381     -0.9126386 0.6932258 Both negative 0.9999926
-#> 117 taxon_118       -1.757519     -0.9261217 0.6975045 Both negative 0.9999919
+#> 149 taxon_150       -2.703620     -1.2925138 0.5662062 Both negative 1.0000000
+#> 59  taxon_060       -2.759507     -1.3331762 0.7538239 Both negative 1.0000000
+#> 55  taxon_056       -2.336643     -1.1780346 0.7200037 Both negative 1.0000000
+#> 78  taxon_079        2.509340      1.2428189 0.7881608 Both positive 0.9999999
+#> 91  taxon_092       -1.941151     -1.0132559 0.6951281 Both negative 0.9999996
+#> 122 taxon_123       -1.725042     -0.8540155 0.6260075 Both negative 0.9999991
+#> 145 taxon_146       -1.847362     -0.8173247 0.6842384 Both negative 0.9999989
+#> 120 taxon_121       -1.808658     -0.9155810 0.6455687 Both negative 0.9999983
+#> 30  taxon_031       -1.660537     -0.9136937 0.6903496 Both negative 0.9999925
+#> 117 taxon_118       -1.757144     -0.9271125 0.6944730 Both negative 0.9999918
 ```
 
 Three contrasting taxa: `taxon_079` (clearly up), `taxon_060` (clearly
@@ -797,16 +797,16 @@ bm_plot_decomposition(fit4, "score")
 
 head(fit4$decomposition[order(abs(fit4$decomposition$shared), decreasing = TRUE), ], 10)
 #>       feature  name    common     shared    specific      total reference
-#> 59  taxon_060 score 0.1900751 -1.2105769 -0.06107416 -1.0815760 0.2507269
-#> 149 taxon_150 score 0.1900751 -1.1859183 -0.04588267 -1.0417259 0.2507269
-#> 78  taxon_079 score 0.1900751  1.1693984  0.13220235  1.4916758 0.2507269
-#> 55  taxon_056 score 0.1900751 -1.0200223 -0.09667828 -0.9266255 0.2507269
-#> 91  taxon_092 score 0.1900751 -0.8411921 -0.11036329 -0.7614803 0.2507269
-#> 145 taxon_146 score 0.1900751 -0.7983010  0.04155422 -0.5666717 0.2507269
-#> 120 taxon_121 score 0.1900751 -0.7814784 -0.07301866 -0.6644220 0.2507269
-#> 117 taxon_118 score 0.1900751 -0.7580807 -0.10738915 -0.6753948 0.2507269
-#> 122 taxon_123 score 0.1900751 -0.7436955 -0.04954504 -0.6031654 0.2507269
-#> 30  taxon_031 score 0.1900751 -0.7146389 -0.13734778 -0.6619116 0.2507269
+#> 59  taxon_060 score 0.1899946 -1.2105897 -0.06181923 -1.0824144 0.2507619
+#> 149 taxon_150 score 0.1899946 -1.1853417 -0.04640480 -1.0417519 0.2507619
+#> 78  taxon_079 score 0.1899946  1.1697386  0.13384755  1.4935807 0.2507619
+#> 55  taxon_056 score 0.1899946 -1.0195509 -0.09771640 -0.9272727 0.2507619
+#> 91  taxon_092 score 0.1899946 -0.8408776 -0.11161094 -0.7624940 0.2507619
+#> 145 taxon_146 score 0.1899946 -0.7985063  0.04194884 -0.5665629 0.2507619
+#> 120 taxon_121 score 0.1899946 -0.7810207 -0.07379297 -0.6648192 0.2507619
+#> 117 taxon_118 score 0.1899946 -0.7577482 -0.10859699 -0.6763506 0.2507619
+#> 122 taxon_123 score 0.1899946 -0.7432453 -0.05000286 -0.6032536 0.2507619
+#> 30  taxon_031 score 0.1899946 -0.7141034 -0.13882297 -0.6629318 0.2507619
 ```
 
 ### More plots
@@ -855,13 +855,13 @@ do.call(rbind, lapply(names(fits), function(ty) {
 }))
 #>    type      model      coef  lower_95    upper_95         lfsr
 #> 1     0  abundance -1.063834 -1.263506 -0.86416185 3.018496e-15
-#> 58    0 prevalence -1.924357 -3.663486 -0.18522693 1.505232e-02
-#> 11    I  abundance -1.062338 -1.320737 -0.80394028 3.761720e-14
+#> 58    0 prevalence -1.924357 -3.663486 -0.18522689 1.505232e-02
+#> 11    I  abundance -1.062338 -1.320737 -0.80394028 3.761719e-14
 #> 56    I prevalence -1.924357 -3.663486 -0.18522691 1.505232e-02
-#> 12   II  abundance -1.065667 -1.296437 -0.83489614 3.658867e-19
-#> 51   II prevalence -1.775759 -3.451647 -0.09987087 1.891169e-02
-#> 13   IV  abundance -1.041726 -1.255080 -0.82837172 1.424599e-18
-#> 2    IV prevalence -2.704343 -3.447003 -1.96168193 4.767388e-13
+#> 12   II  abundance -1.065667 -1.296437 -0.83489638 3.659144e-19
+#> 51   II prevalence -1.775759 -3.451648 -0.09986955 1.891176e-02
+#> 13   IV  abundance -1.041752 -1.255017 -0.82848689 1.415853e-18
+#> 2    IV prevalence -2.703620 -3.448683 -1.95855749 5.712495e-13
 ```
 
 ## Reporting

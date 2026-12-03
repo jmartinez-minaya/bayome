@@ -87,7 +87,8 @@ columns.</p></dd>
 <dd><p>Coefficients (values of the <code>name</code> column, such as
 <code>"diagnosisCD"</code>) for the coefficient plot. Default: the coefficients
 of the <code>exposure</code> for a fit; for a results table, the two with the smallest
-mean log q-value among the top features.</p></dd>
+mean log q-value over all features. The top features are ranked on
+these coefficients.</p></dd>
 
 
 <dt id="arg-heatmap-names">heatmap_names<a class="anchor" aria-label="anchor" href="#arg-heatmap-names"></a></dt>
@@ -176,7 +177,11 @@ each level (or, for a continuous variable, the variable in samples
 where the feature is present or absent). Abundance: the feature's
 abundance where present, by level or against the variable.</p></li>
 </ul><p>Features are ranked by <code>qval_joint</code> when available, otherwise by their
-smallest <code>qval_individual</code>. Rows with an <code>error</code> are left out.</p>
+smallest <code>qval_individual</code>. <code>bm_plot_summary()</code> ranks them on the
+coefficients of its coefficient plot only (<code>coef_names</code>), so that it
+shows the same features as <code>bm_plot_effects()</code> for the same coefficient
+and <code>n_top</code>; the heatmap shows the other coefficients of those features.
+Rows with an <code>error</code> are left out.</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>

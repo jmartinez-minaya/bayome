@@ -53,6 +53,13 @@
   [`bm_plot_probability_map()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
   and
   [`bm_plot_association()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md).
+  [`bm_plot_summary()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
+  ranks the top features on the coefficients of its coefficient plot
+  (`coef_names`) only, so that it shows the same features as
+  [`bm_plot_effects()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md);
+  the heatmap shows the other coefficients of those features. Before,
+  covariates with many strong associations (such as sequencing depth)
+  could fill the top with features unrelated to the exposure.
   [`bm_plot_probability_map()`](https://jmartinez-minaya.github.io/bayome/reference/bm_plot.md)
   places each feature by the posterior probability that its effect is
   positive in prevalence and in abundance, and colours it by pattern
