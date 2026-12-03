@@ -5,6 +5,7 @@
 \alias{bm_plot_summary}
 \alias{bm_plot_effects}
 \alias{bm_plot_link}
+\alias{bm_plot_probability_map}
 \alias{bm_plot_association}
 \title{Plot bayome results}
 \usage{
@@ -19,6 +20,8 @@ bm_plot_summary(
 bm_plot_effects(x, name, n_top = 25, threshold = NULL)
 
 bm_plot_link(x, name, threshold = NULL)
+
+bm_plot_probability_map(x, name, prob = 0.8, n_labels = 0)
 
 bm_plot_association(x, feature, variable, data = x$data, metadata = x$metadata)
 }
@@ -40,6 +43,14 @@ coefficients.}
 \code{max_significance} of the fit, or 0.1 for a results table.}
 
 \item{name}{One coefficient (value of the \code{name} column).}
+
+\item{prob}{Probability that defines the corners and the patterns of
+\code{bm_plot_probability_map()} (default 0.8): a feature is "both positive"
+when both probabilities are at least \code{prob}, "both negative" when both
+are at most \code{1 - prob}.}
+
+\item{n_labels}{Number of features labelled in \code{bm_plot_probability_map()}
+(default 0): those most certain of their direction in both parts.}
 
 \item{feature}{Feature to plot.}
 
@@ -78,6 +89,19 @@ and abundance in separate panels.
 \item \code{bm_plot_link()}: prevalence effect against abundance effect of one
 coefficient, one point per feature, with the estimated link \code{lambda}
 in the subtitle when available.
+\item \code{bm_plot_probability_map()}: for one coefficient, the posterior
+probability that each feature's effect is positive (above its
+reference, \code{prob_positive}) in the prevalence part (x) and in the
+abundance part (y), one point per feature with both parts. Features
+whose two directions both have probability at least \code{prob} fall in a
+shaded corner and are coloured by their pattern: both positive (green),
+both negative (blue) or opposite directions (orange); the others are
+uncertain (grey). Dashed lines at 0.05, 0.5 and 0.95. Unlike p-values,
+these are probabilities of the effects given the data. With the
+prevalence-abundance link (model types \code{"IV"} and \code{"V"}) the two parts
+inform each other, so concordant features are expected to gather in
+the concordant corners; check the pattern on a model without the link
+(types \code{"0"} to \code{"III"}).
 \item \code{bm_plot_association()}: the data behind one feature and one metadata
 variable. Prevalence: share of samples where the feature is present in
 each level (or, for a continuous variable, the variable in samples
@@ -102,6 +126,8 @@ res$upper_95 <- res$coef + 0.7
 bm_plot_summary(res)
 bm_plot_effects(res, "diagnosisCD")
 bm_plot_link(res, "diagnosisCD")
+res$prob_positive <- stats::pnorm(res$coef / 0.35)
+bm_plot_probability_map(res, "diagnosisCD")
 }
 \author{
 Joaquín Martínez-Minaya

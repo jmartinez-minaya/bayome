@@ -18,6 +18,7 @@ make_plot_fit <- function() {
   res$qval_individual <- stats::runif(nrow(res))
   res$qval_individual[1] <- 0.001
   res$qval_joint <- res$qval_individual
+  res$prob_positive <- stats::pnorm(res$coef / 0.4)
   res$null_hypothesis <- ifelse(res$model == "abundance", 0.1, 0)
   res$error <- NA_character_
   res$error[nrow(res)] <- "Too few non-zero samples for the abundance model"
@@ -44,6 +45,8 @@ test_that("plot functions return plots that draw", {
     bm_plot_summary(fit, n_top = 2),
     bm_plot_effects(fit, "diagnosisCD"),
     bm_plot_link(fit, "diagnosisCD"),
+    bm_plot_probability_map(fit, "diagnosisCD"),
+    bm_plot_probability_map(fit$results, "diagnosisCD", prob = 0.9, n_labels = 2),
     bm_plot_association(fit, "taxon_a", "diagnosis"),
     bm_plot_association(fit, "taxon_a", "age")
   )
@@ -61,6 +64,26 @@ test_that("coefficient plots draw when only one part, or none, is selected", {
   expect_no_error(draws(bm_plot_summary(fit)))
   fit$results$qval_individual <- 0.5
   expect_no_error(draws(bm_plot_effects(fit, "diagnosisCD")))
+})
+
+test_that("bm_plot_probability_map classifies the patterns", {
+  fit <- make_plot_fit()
+  r <- fit$results
+  r <- r[r$name == "diagnosisCD", ]
+  r$prob_positive[r$feature == "taxon_a"] <- c(0.99, 0.97)   # prevalence, abundance
+  r$prob_positive[r$feature == "taxon_b"] <- c(0.02, 0.10)
+  r$prob_positive[r$feature == "taxon_c"] <- c(0.95, 0.60)
+  r$error <- NA_character_
+  p <- bm_plot_probability_map(r, "diagnosisCD")
+  pat <- stats::setNames(as.character(p$data$pattern), p$data$feature)
+  expect_equal(pat[["taxon_a"]], "Both positive")
+  expect_equal(pat[["taxon_b"]], "Both negative")
+  expect_equal(pat[["taxon_c"]], "Uncertain")
+  r$prob_positive[r$feature == "taxon_c"] <- c(0.95, 0.05)
+  p2 <- bm_plot_probability_map(r, "diagnosisCD")
+  expect_equal(as.character(p2$data$pattern[p2$data$feature == "taxon_c"]),
+               "Opposite directions")
+  expect_error(bm_plot_probability_map(r, "diagnosisCD", prob = 0.4), "prob")
 })
 
 test_that("bm_plot_summary puts the exposure on the left and the rest in the heatmap", {

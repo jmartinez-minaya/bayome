@@ -220,6 +220,7 @@
                              W_scaled = NULL) {
   st <- .bm_lincomb_summary(g, W, df, W_scaled)
   st$null_hypothesis <- 0
+  attr(st, "W_delta") <- W
   m <- ncol(W)
   if (!compare || m < 3) return(st)
   dist <- abs(rank(st$coef) - (m + 1) / 2)
@@ -240,5 +241,48 @@
   st$prob_positive <- dt$prob_positive
   st$lfsr <- dt$lfsr
   st$null_hypothesis <- mean(st$coef[central])
+  # the centred combinations, reused for the joint posterior of both parts
+  attr(st, "W_delta") <- centre(W)
   st
+}
+
+# Joint posterior of two sets of linear combinations, column by column: for
+# combination j, (a_j, b_j) = (WA[, j]' x, WB[, j]' x). Within configuration
+# c the covariance is (Var(a + b) - Var(a) - Var(b)) / 2; the moments are
+# mixed over configurations with the laws of total expectation and
+# covariance. Returns means, sds and the correlation (Gaussian: no t
+# correction).
+.bm_joint_moments <- function(g, WA, WB) {
+  ma <- .bm_lincomb_moments(g, WA)
+  mb <- .bm_lincomb_moments(g, WB)
+  ms <- .bm_lincomb_moments(g, WA + WB)
+  cov_c <- (ms$sd^2 - ma$sd^2 - mb$sd^2) / 2
+  w <- g$weights
+  mean_a <- as.numeric(ma$mean %*% w)
+  mean_b <- as.numeric(mb$mean %*% w)
+  var_a <- as.numeric((ma$sd^2 + ma$mean^2) %*% w) - mean_a^2
+  var_b <- as.numeric((mb$sd^2 + mb$mean^2) %*% w) - mean_b^2
+  cov_ab <- as.numeric((cov_c + ma$mean * mb$mean) %*% w) - mean_a * mean_b
+  sd_a <- sqrt(pmax(var_a, 0))
+  sd_b <- sqrt(pmax(var_b, 0))
+  data.frame(mean_a = mean_a, mean_b = mean_b, sd_a = sd_a, sd_b = sd_b,
+             cor = pmax(pmin(cov_ab / (sd_a * sd_b), 1), -1))
+}
+
+# Probabilities of the four sign quadrants of bivariate normals: P(a > 0,
+# b > 0), P(a > 0, b < 0), P(a < 0, b > 0) and P(a < 0, b < 0), from
+# P(a > 0, b > 0) = int_{z > -ma/sa} phi(z) Phi((mb + r sb z) / (sb sqrt(1 - r^2))) dz.
+.bm_quadrant_probs <- function(ma, mb, sa, sb, r) {
+  r <- pmax(pmin(r, 0.999), -0.999)
+  pp <- vapply(seq_along(ma), function(i) {
+    f <- function(z) {
+      stats::dnorm(z) * stats::pnorm((mb[i] + r[i] * sb[i] * z) / (sb[i] * sqrt(1 - r[i]^2)))
+    }
+    stats::integrate(f, -ma[i] / sa[i], Inf, rel.tol = 1e-8)$value
+  }, numeric(1))
+  pa <- stats::pnorm(ma / sa)
+  pb <- stats::pnorm(mb / sb)
+  clip <- function(p) pmin(pmax(p, 0), 1)
+  data.frame(p_pos_pos = clip(pp), p_pos_neg = clip(pa - pp), p_neg_pos = clip(pb - pp),
+             p_neg_neg = clip(1 - pa - pb + pp))
 }

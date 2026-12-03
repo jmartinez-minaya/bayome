@@ -37,9 +37,30 @@
 ## Interface
 
 * Arguments, formulas and output columns follow MaAsLin3.
-* Plots: `bm_plot_summary()`, `bm_plot_effects()`, `bm_plot_link()` and
-  `bm_plot_association()`.
+* Plots: `bm_plot_summary()`, `bm_plot_effects()`, `bm_plot_link()`,
+  `bm_plot_probability_map()` and `bm_plot_association()`.
+  `bm_plot_probability_map()` places each feature by the posterior
+  probability that its effect is positive in prevalence and in abundance,
+  and colours it by pattern (both positive, both negative, opposite
+  directions, uncertain).
+* The fit keeps the joint posterior of the prevalence and abundance effects
+  of the exposure (`fit$joint_posterior`). `bm_joint_probabilities()`
+  gives, for each feature, the probabilities of the four sign patterns
+  (for example P(prevalence effect > 0, abundance effect > 0 | data)), and
+  `bm_plot_joint_posterior()` draws the joint posterior as credible
+  ellipses on the four shaded sign quadrants, labelling each feature with
+  the probability of its most probable pattern (grey when it is below
+  `certain`). With the link, the two effects are correlated.
+* `bm_plot_lambda()` draws the posterior of each link `lambda` against its
+  prior, with P(lambda > 0 | data) (`fit$lambda_posterior`).
+* `bm_plot_decomposition()` splits the abundance effect of the exposure of
+  each feature into the common effect, the part shared with its prevalence
+  effect (`lambda * u^P`) and its specific part (`fit$decomposition`).
 * Vignette with the HMP2 example data.
+* The Get started vignette is a step-by-step tutorial on a small simulated
+  study (50 samples, 150 taxa, a continuous exposure and four adjustment
+  covariates): model types 0, I, II and IV, their comparison with DIC, WAIC
+  and LCPO and against the truth, and the questions and plots of type IV.
 
 ## Removed
 
