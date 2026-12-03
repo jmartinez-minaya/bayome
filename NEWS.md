@@ -57,6 +57,10 @@
   each feature into the common effect, the part shared with its prevalence
   effect (`lambda * u^P`) and its specific part (`fit$decomposition`).
 * Vignette with the HMP2 example data.
+* The Get started vignette is a step-by-step tutorial on a small simulated
+  study (50 samples, 150 taxa, a continuous exposure and four adjustment
+  covariates): model types 0, I, II and IV, their comparison with DIC, WAIC
+  and LCPO and against the truth, and the questions and plots of type IV.
 
 ## Removed
 
