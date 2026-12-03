@@ -365,8 +365,24 @@
     }, numeric(1))
     names(lambda) <- coef_cols[is_exp]
   }
+  # Posterior of each lambda_k: INLA's marginal of the copy's beta (also
+  # with "eb"), kept for bm_plot_lambda() without saving the whole fit.
+  lambda_posterior <- NULL
+  if (estimate_link && !is.null(fit$marginals.hyperpar)) {
+    hp <- names(fit$marginals.hyperpar)
+    lambda_posterior <- lapply(safe[is_exp], function(s) {
+      i <- grep(paste0("for dPc_", s, "$"), hp)[1]
+      m <- fit$marginals.hyperpar[[i]]
+      list(marginal = m, summary = fit$summary.hyperpar[hp[i], , drop = FALSE],
+           prob_positive = 1 - INLA::inla.pmarginal(0, m))
+    })
+    names(lambda_posterior) <- coef_cols[is_exp]
+  }
+  joint <- list()
+  decomposition <- list()
   for (k in seq_len(K)) {
     s <- safe[k]
+    W_delta <- list()
     for (part in .bm_parts) {
       take <- if (part == "prevalence") ok_prev else ok_abun
       if (!any(take)) next
@@ -401,12 +417,46 @@
         error = NA_character_, model = part, N = n,
         N_not_zero = N_nz[take], null_hypothesis = st$null_hypothesis,
         stringsAsFactors = FALSE, row.names = NULL)
+      W_delta[[part]] <- attr(st, "W_delta")
+      colnames(W_delta[[part]]) <- feats[take]
+      if (is_exp[k] && part == "abundance") {
+        # Decomposition of the abundance effect, beta^A = mu^A + lambda u^P
+        # + e: the posterior mean of each term (the copy is 0 without the
+        # link or for features without a prevalence part).
+        term_mean <- function(tt) {
+          if (is.null(tt)) return(rep(0, length(jj)))
+          mo <- .bm_lincomb_moments(g, .bm_lincombs(g, length(jj), list(tt)))
+          as.numeric(mo$mean %*% g$weights)
+        }
+        decomposition[[length(decomposition) + 1]] <- data.frame(
+          feature = feats[take], name = info$name[k],
+          common = term_mean(terms[[1]]), shared = term_mean(if (estimate_link) terms[[3]]),
+          specific = term_mean(terms[[2]]), total = st$coef,
+          reference = st$null_hypothesis, stringsAsFactors = FALSE, row.names = NULL)
+      }
+    }
+    # Joint posterior of the prevalence and abundance effects (relative to
+    # their references) of the exposure, for the features with both parts:
+    # with the link they are correlated through the shared u^P.
+    both <- feats[ok_prev & ok_abun]
+    if (is_exp[k] && length(both)) {
+      jm <- .bm_joint_moments(g, W_delta$prevalence[, both, drop = FALSE],
+                              W_delta$abundance[, both, drop = FALSE])
+      qp <- .bm_quadrant_probs(jm$mean_a, jm$mean_b, jm$sd_a, jm$sd_b, jm$cor)
+      joint[[length(joint) + 1]] <- data.frame(
+        feature = both, name = info$name[k],
+        mean_prevalence = jm$mean_a, mean_abundance = jm$mean_b,
+        sd_prevalence = jm$sd_a, sd_abundance = jm$sd_b, cor = jm$cor, qp,
+        stringsAsFactors = FALSE, row.names = NULL)
     }
   }
+  joint <- if (length(joint)) do.call(rbind, joint) else NULL
+  decomposition <- if (length(decomposition)) do.call(rbind, decomposition) else NULL
   attr(fit, "bm_lambda") <- lambda
   say(sprintf("  Joint model done in %.1f minutes.",
               as.numeric(difftime(Sys.time(), t_start, units = "mins"))))
-  list(results = do.call(rbind, out), fit = fit, lambda = lambda)
+  list(results = do.call(rbind, out), fit = fit, lambda = lambda, joint = joint,
+       lambda_posterior = lambda_posterior, decomposition = decomposition)
 }
 
 # Starting values for the residual variances of the "vb" updates: for each

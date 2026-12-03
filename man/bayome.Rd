@@ -178,7 +178,14 @@ An object of class \code{bayome}: a list with \code{results} (one row per
 feature, coefficient and model part), \code{fits} (the INLA fit in
 \code{fits$joint} if \code{save_models = TRUE}), \code{lambda} (the estimated
 prevalence-abundance links, one per exposure coefficient; \code{NULL} for
-model types without the link), the processed \code{data} and \code{metadata}, the
+model types without the link), \code{lambda_posterior} (for each \code{lambda},
+its posterior \code{marginal}, a \code{summary} and \code{prob_positive} = P(lambda >
+0 | data); see \code{\link[=bm_plot_lambda]{bm_plot_lambda()}}), \code{joint_posterior} (the joint posterior of
+the prevalence and abundance effects of the exposure, one row per
+feature with both parts; see \code{\link[=bm_joint_probabilities]{bm_joint_probabilities()}}),
+\code{decomposition} (the abundance effect of the exposure split into its
+common, shared and specific terms; see \code{\link[=bm_plot_decomposition]{bm_plot_decomposition()}}), the processed
+\code{data} and \code{metadata}, the
 INLA \code{model} specification and the \code{settings}. Results columns follow
 MaAsLin3 (\code{feature}, \code{metadata}, \code{value}, \code{name}, \code{coef}, \code{stderr},
 \code{qval_individual}, \code{qval_joint}, \code{error}, \code{model}, \code{N}, \code{N_not_zero}):

@@ -18,6 +18,19 @@
 #' * `bm_plot_link()`: prevalence effect against abundance effect of one
 #'   coefficient, one point per feature, with the estimated link `lambda`
 #'   in the subtitle when available.
+#' * `bm_plot_probability_map()`: for one coefficient, the posterior
+#'   probability that each feature's effect is positive (above its
+#'   reference, `prob_positive`) in the prevalence part (x) and in the
+#'   abundance part (y), one point per feature with both parts. Features
+#'   whose two directions both have probability at least `prob` fall in a
+#'   shaded corner and are coloured by their pattern: both positive (green),
+#'   both negative (blue) or opposite directions (orange); the others are
+#'   uncertain (grey). Dashed lines at 0.05, 0.5 and 0.95. Unlike p-values,
+#'   these are probabilities of the effects given the data. With the
+#'   prevalence-abundance link (model types `"IV"` and `"V"`) the two parts
+#'   inform each other, so concordant features are expected to gather in
+#'   the concordant corners; check the pattern on a model without the link
+#'   (types `"0"` to `"III"`).
 #' * `bm_plot_association()`: the data behind one feature and one metadata
 #'   variable. Prevalence: share of samples where the feature is present in
 #'   each level (or, for a continuous variable, the variable in samples
@@ -39,6 +52,12 @@
 #' @param name One coefficient (value of the `name` column).
 #' @param threshold Q-value threshold for selected associations. Default:
 #'   `max_significance` of the fit, or 0.1 for a results table.
+#' @param prob Probability that defines the corners and the patterns of
+#'   `bm_plot_probability_map()` (default 0.8): a feature is "both positive"
+#'   when both probabilities are at least `prob`, "both negative" when both
+#'   are at most `1 - prob`.
+#' @param n_labels Number of features labelled in `bm_plot_probability_map()`
+#'   (default 0): those most certain of their direction in both parts.
 #' @param feature Feature to plot.
 #' @param variable Metadata variable to plot (a column of `metadata`).
 #' @param data Abundance table used by the model: samples in rows, features
@@ -63,6 +82,8 @@
 #' bm_plot_summary(res)
 #' bm_plot_effects(res, "diagnosisCD")
 #' bm_plot_link(res, "diagnosisCD")
+#' res$prob_positive <- stats::pnorm(res$coef / 0.35)
+#' bm_plot_probability_map(res, "diagnosisCD")
 #' @author Joaquín Martínez-Minaya
 #' @name bm_plot
 NULL
@@ -180,6 +201,82 @@ bm_plot_link <- function(x, name, threshold = NULL) {
                   subtitle = subtitle) +
     .bm_theme()
 }
+
+#' @rdname bm_plot
+#' @export
+bm_plot_probability_map <- function(x, name, prob = 0.8, n_labels = 0) {
+  res <- .bm_plot_results(x, name)
+  if (!"prob_positive" %in% colnames(res)) {
+    stop("Results are missing column(s): prob_positive.", call. = FALSE)
+  }
+  if (!is.numeric(prob) || length(prob) != 1 || prob <= 0.5 || prob >= 1) {
+    stop("`prob` must be a number between 0.5 and 1.", call. = FALSE)
+  }
+  keep <- c("feature", "prob_positive")
+  d <- merge(res[res$model == "prevalence", keep], res[res$model == "abundance", keep],
+             by = "feature", suffixes = c("_prev", "_abun"))
+  if (!nrow(d)) {
+    stop("No feature has both a prevalence and an abundance estimate.", call. = FALSE)
+  }
+  # pattern: both directions probable at level `prob`, or uncertain
+  px <- d$prob_positive_prev
+  py <- d$prob_positive_abun
+  lo <- 1 - prob
+  pattern <- ifelse(px >= prob & py >= prob, "Both positive",
+             ifelse(px <= lo & py <= lo, "Both negative",
+             ifelse((px >= prob & py <= lo) | (px <= lo & py >= prob),
+                    "Opposite directions", "Uncertain")))
+  levels <- c("Both positive", "Both negative", "Opposite directions", "Uncertain")
+  d$pattern <- factor(pattern, levels = levels)
+  d$label <- ""
+  if (n_labels > 0) {
+    # the features most certain of their direction in both parts
+    certainty <- pmin(abs(px - 0.5), abs(py - 0.5))
+    top <- order(-certainty)[seq_len(min(n_labels, nrow(d)))]
+    d$label[top] <- d$feature[top]
+  }
+  cols <- c("Both positive" = "#1A9E4B", "Both negative" = "#2F67E0",
+            "Opposite directions" = "#E07B12", "Uncertain" = "grey70")
+  corners <- data.frame(
+    xmin = c(prob, 0, 0, prob), xmax = c(1, lo, lo, 1),
+    ymin = c(prob, 0, prob, 0), ymax = c(1, lo, 1, lo),
+    pattern = factor(c("Both positive", "Both negative", "Opposite directions",
+                       "Opposite directions"), levels = levels))
+  guides <- c(0.05, 0.5, 0.95)
+
+  p <- ggplot2::ggplot(d, ggplot2::aes(x = .data$prob_positive_prev,
+                                       y = .data$prob_positive_abun)) +
+    ggplot2::annotate("rect", xmin = 0, xmax = 1, ymin = 0, ymax = 1, fill = "grey97") +
+    ggplot2::geom_rect(data = corners, inherit.aes = FALSE, alpha = 0.15,
+                       ggplot2::aes(xmin = .data$xmin, xmax = .data$xmax,
+                                    ymin = .data$ymin, ymax = .data$ymax,
+                                    fill = .data$pattern), show.legend = FALSE) +
+    ggplot2::geom_hline(yintercept = guides, colour = "grey70", linetype = "dashed",
+                        linewidth = 0.3) +
+    ggplot2::geom_vline(xintercept = guides, colour = "grey70", linetype = "dashed",
+                        linewidth = 0.3) +
+    # show.legend = TRUE: a key for every pattern, also those without features
+    ggplot2::geom_point(ggplot2::aes(colour = .data$pattern), size = 2.6,
+                        show.legend = TRUE) +
+    ggplot2::scale_colour_manual(values = cols, name = NULL, drop = FALSE) +
+    ggplot2::scale_fill_manual(values = cols, guide = "none") +
+    ggplot2::scale_x_continuous(limits = c(0, 1), breaks = c(0, 0.5, 1),
+                                expand = ggplot2::expansion(mult = 0.01)) +
+    ggplot2::scale_y_continuous(limits = c(0, 1), breaks = c(0, 0.5, 1),
+                                expand = ggplot2::expansion(mult = 0.01)) +
+    ggplot2::coord_equal() +
+    ggplot2::labs(x = expression(P(delta[prevalence] > 0)),
+                  y = expression(P(delta[abundance] > 0)), title = name) +
+    ggplot2::theme_classic() +
+    ggplot2::theme(legend.position = "bottom",
+                   plot.title = ggplot2::element_text(size = 11))
+  if (n_labels > 0) {
+    p <- p + ggplot2::geom_text(ggplot2::aes(label = .data$label), size = 2.6,
+                                vjust = -0.9, check_overlap = TRUE)
+  }
+  p
+}
+
 
 #' @rdname bm_plot
 #' @export

@@ -25,6 +25,9 @@ reference:
   - title: Plots
     contents:
       - bm_plot
+      - bm_joint_probabilities
+      - bm_plot_lambda
+      - bm_plot_decomposition
   - title: Formulas
     contents:
       - bm_parse_formula

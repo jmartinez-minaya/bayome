@@ -133,7 +133,14 @@
 #'   feature, coefficient and model part), `fits` (the INLA fit in
 #'   `fits$joint` if `save_models = TRUE`), `lambda` (the estimated
 #'   prevalence-abundance links, one per exposure coefficient; `NULL` for
-#'   model types without the link), the processed `data` and `metadata`, the
+#'   model types without the link), `lambda_posterior` (for each `lambda`,
+#'   its posterior `marginal`, a `summary` and `prob_positive` = P(lambda >
+#'   0 | data); see [bm_plot_lambda()]), `joint_posterior` (the joint posterior of
+#'   the prevalence and abundance effects of the exposure, one row per
+#'   feature with both parts; see [bm_joint_probabilities()]),
+#'   `decomposition` (the abundance effect of the exposure split into its
+#'   common, shared and specific terms; see [bm_plot_decomposition()]), the processed
+#'   `data` and `metadata`, the
 #'   INLA `model` specification and the `settings`. Results columns follow
 #'   MaAsLin3 (`feature`, `metadata`, `value`, `name`, `coef`, `stderr`,
 #'   `qval_individual`, `qval_joint`, `error`, `model`, `N`, `N_not_zero`):
@@ -327,6 +334,9 @@ bayome <- function(input_data,
 
   fits <- NULL
   lambda <- NULL
+  joint_posterior <- NULL
+  lambda_posterior <- NULL
+  decomposition <- NULL
   if (any(ok_prev | ok_abun)) {
     say(sprintf("Fitting the joint model for %d features (%d prevalence, %d abundance)...",
                 sum(ok_prev | ok_abun), sum(ok_prev), sum(ok_abun)))
@@ -353,6 +363,9 @@ bayome <- function(input_data,
       pieces[[length(pieces) + 1]] <- jf$results
       if (save_models) fits <- list(joint = jf$fit)
       lambda <- jf$lambda
+      joint_posterior <- jf$joint
+      lambda_posterior <- jf$lambda_posterior
+      decomposition <- jf$decomposition
       if (!is.null(lambda)) {
         say(sprintf("Prevalence-abundance link (lambda): %s",
                     paste(sprintf("%s = %.2f", names(lambda), lambda), collapse = ", ")))
@@ -373,6 +386,9 @@ bayome <- function(input_data,
       results = res,
       fits = fits,
       lambda = lambda,
+      lambda_posterior = lambda_posterior,
+      joint_posterior = joint_posterior,
+      decomposition = decomposition,
       data = features,
       metadata = metadata,
       model = model,
