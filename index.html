@@ -474,6 +474,8 @@
 <code>residual_t</code>: Student-t correction for the uncertainty of the residual variances (default <code>TRUE</code>).</li>
 <li>
 <code>int_strategy</code>: how INLA integrates over the hyperparameters (<code>"auto"</code> means empirical Bayes, <code>"eb"</code>).</li>
+<li>
+<code>inla_args</code>: extra arguments for <code><a href="https://rdrr.io/pkg/INLA/man/inla.html" class="external-link">INLA::inla()</a></code>, for example <code>list(verbose = TRUE)</code> to see INLA’s own output.</li>
 </ul>
 <p>Median comparison: <code>median_comparison_abundance</code>, <code>median_comparison_prevalence</code>, <code>median_comparison_abundance_threshold</code>, <code>median_comparison_prevalence_threshold</code> and <code>subtract_median</code>.</p>
 <p>Other MaAsLin3 arguments, such as <code>evaluate_only</code>, plotting or <code>augment</code>, are accepted but ignored, with a warning.</p>

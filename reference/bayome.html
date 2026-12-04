@@ -82,6 +82,7 @@ function name. Bayesian settings are optional extras.</p>
 <span>  subtract_median <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  save_models <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cores <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  inla_args <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  verbosity <span class="op">=</span> <span class="st">"FINEST"</span>,</span>
 <span>  <span class="va">...</span></span>
 <span><span class="op">)</span></span></code></pre></div>
@@ -253,10 +254,29 @@ interval describe <code>coef - reference</code> instead of the raw coefficient.<
 <dd><p>Number of threads used by INLA.</p></dd>
 
 
+<dt id="arg-inla-args">inla_args<a class="anchor" aria-label="anchor" href="#arg-inla-args"></a></dt>
+<dd><p>A named list of extra arguments for <code><a href="https://rdrr.io/pkg/INLA/man/inla.html" class="external-link">INLA::inla()</a></code>, used
+in every INLA fit (the <code>"vb"</code> fits and the final fit). For example,
+<code>list(verbose = TRUE)</code> prints INLA's own output, and
+<code>list(control.inla = list(strategy = "laplace"))</code> changes INLA's
+approximation. The lists <code>control.compute</code> and <code>control.inla</code> are merged
+with bayome's own settings. Arguments that bayome sets itself cannot be
+given here: the model (<code>formula</code>, <code>data</code>, <code>family</code>, <code>Ntrials</code>, <code>scale</code>,
+<code>E</code>, <code>offset</code>, <code>weights</code>, <code>strata</code>, <code>control.family</code>,
+<code>control.predictor</code>, <code>control.mode</code>, ...), the priors (<code>control.fixed</code>;
+use <code><a href="bm_prior.html">bm_prior()</a></code>), the threads (<code>num.threads</code>; use <code>cores</code>), the
+integration strategy (<code>control.inla$int.strategy</code>; use <code>int_strategy</code>)
+and <code>control.compute$config</code>, which the posterior summaries need.</p></dd>
+
+
 <dt id="arg-verbosity">verbosity<a class="anchor" aria-label="anchor" href="#arg-verbosity"></a></dt>
-<dd><p><code>"FINEST"</code>, <code>"DEBUG"</code> or <code>"INFO"</code> print progress (each
-<code>"vb"</code> iteration with its time, the final fit and the posterior
-summaries); any other value, such as <code>"WARN"</code>, is quiet.</p></dd>
+<dd><p>How much progress to print, with MaAsLin3's levels:
+<code>"FINEST"</code> or <code>"DEBUG"</code> print every step, including each <code>"vb"</code>
+iteration with its time; <code>"INFO"</code> prints the main steps only (filtering,
+the model, the number of <code>"vb"</code> iterations, the final fit and <code>lambda</code>);
+<code>"WARN"</code>, <code>"ERROR"</code> or <code>"quiet"</code> print nothing. Case is ignored.
+Warnings and errors are always shown. INLA's own output is controlled
+by <code>inla_args = list(verbose = TRUE)</code>.</p></dd>
 
 
 <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>

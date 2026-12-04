@@ -315,6 +315,9 @@ Bayesian settings:
   variances (default `TRUE`).
 - `int_strategy`: how INLA integrates over the hyperparameters (`"auto"`
   means empirical Bayes, `"eb"`).
+- `inla_args`: extra arguments for
+  [`INLA::inla()`](https://rdrr.io/pkg/INLA/man/inla.html), for example
+  `list(verbose = TRUE)` to see INLA’s own output.
 
 Median comparison: `median_comparison_abundance`,
 `median_comparison_prevalence`, `median_comparison_abundance_threshold`,

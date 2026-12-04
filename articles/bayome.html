@@ -252,14 +252,14 @@ effects with the smallest <code>lfsr</code>:</p>
 <span>                              <span class="st">"lfsr"</span>, <span class="st">"qval_individual"</span>, <span class="st">"N_not_zero"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      feature     model       coef   lower_95   upper_95         lfsr</span></span>
 <span><span class="co">#&gt; 1  taxon_150 abundance -1.0638339 -1.2635059 -0.8641618 3.018496e-15</span></span>
-<span><span class="co">#&gt; 4  taxon_121 abundance -0.7477004 -1.0836695 -0.4117313 7.290899e-07</span></span>
+<span><span class="co">#&gt; 4  taxon_121 abundance -0.7477004 -1.0836695 -0.4117313 7.290898e-07</span></span>
 <span><span class="co">#&gt; 3  taxon_060 abundance -1.1880074 -1.4890677 -0.8869471 7.610376e-07</span></span>
 <span><span class="co">#&gt; 5  taxon_123 abundance -0.6569291 -0.9793928 -0.3344655 3.629829e-06</span></span>
 <span><span class="co">#&gt; 7  taxon_079 abundance  1.8965258  1.3540368  2.4390149 7.025615e-06</span></span>
-<span><span class="co">#&gt; 6  taxon_056 abundance -1.0362256 -1.4378446 -0.6346066 7.859479e-06</span></span>
-<span><span class="co">#&gt; 8  taxon_118 abundance -0.8362512 -1.2694034 -0.4030991 9.950746e-06</span></span>
+<span><span class="co">#&gt; 6  taxon_056 abundance -1.0362256 -1.4378446 -0.6346066 7.859480e-06</span></span>
+<span><span class="co">#&gt; 8  taxon_118 abundance -0.8362512 -1.2694034 -0.4030991 9.950747e-06</span></span>
 <span><span class="co">#&gt; 9  taxon_119 abundance  1.3639185  0.8962728  1.8315643 1.593117e-05</span></span>
-<span><span class="co">#&gt; 11 taxon_092 abundance -1.0593167 -1.5861230 -0.5325104 2.800420e-05</span></span>
+<span><span class="co">#&gt; 11 taxon_092 abundance -1.0593167 -1.5861230 -0.5325104 2.800419e-05</span></span>
 <span><span class="co">#&gt; 12 taxon_099 abundance -0.7488048 -1.1628412 -0.3347683 5.030028e-05</span></span>
 <span><span class="co">#&gt;    qval_individual N_not_zero</span></span>
 <span><span class="co">#&gt; 1     7.365131e-13         46</span></span>
@@ -270,7 +270,7 @@ effects with the smallest <code>lfsr</code>:</p>
 <span><span class="co">#&gt; 6     3.196188e-04         19</span></span>
 <span><span class="co">#&gt; 8     3.468546e-04         42</span></span>
 <span><span class="co">#&gt; 9     4.859008e-04         37</span></span>
-<span><span class="co">#&gt; 11    7.592249e-04         27</span></span>
+<span><span class="co">#&gt; 11    7.592248e-04         27</span></span>
 <span><span class="co">#&gt; 12    1.227327e-03         26</span></span></code></pre></div>
 <p>Which taxa could not be fitted, and why? A taxon present in every
 sample has no prevalence model. For the abundance part, type 0 estimates
@@ -323,14 +323,14 @@ pulled close to their common value.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit2</span><span class="op">$</span><span class="va">fits</span><span class="op">$</span><span class="va">joint</span><span class="op">$</span><span class="va">summary.hyperpar</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"0.025quant"</span>, <span class="st">"0.975quant"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;                                        mean 0.025quant  0.975quant</span></span>
-<span><span class="co">#&gt; Precision for gP_age              52.080813  13.840245  160.728699</span></span>
-<span><span class="co">#&gt; Precision for gA_age              93.224221  37.356829  212.661806</span></span>
-<span><span class="co">#&gt; Precision for gP_sexmale          18.181904   4.116327   63.498518</span></span>
-<span><span class="co">#&gt; Precision for gA_sexmale        1072.125097  36.208837 6983.582448</span></span>
-<span><span class="co">#&gt; Precision for gP_bmi              11.585162   6.172069   20.639126</span></span>
-<span><span class="co">#&gt; Precision for gA_bmi              31.374584  18.604448   50.221121</span></span>
-<span><span class="co">#&gt; Precision for gP_antibioticsyes    8.668071   2.216613   27.068979</span></span>
-<span><span class="co">#&gt; Precision for gA_antibioticsyes    5.225804   3.140000    8.273881</span></span></code></pre></div>
+<span><span class="co">#&gt; Precision for gP_age              52.186138  13.873495  161.199624</span></span>
+<span><span class="co">#&gt; Precision for gA_age              93.218417  37.359285  212.630603</span></span>
+<span><span class="co">#&gt; Precision for gP_sexmale          18.406631   4.161651   64.672085</span></span>
+<span><span class="co">#&gt; Precision for gA_sexmale        1044.866806  36.451496 6780.952770</span></span>
+<span><span class="co">#&gt; Precision for gP_bmi              11.585981   6.171762   20.642640</span></span>
+<span><span class="co">#&gt; Precision for gA_bmi              31.368927  18.606694   50.195864</span></span>
+<span><span class="co">#&gt; Precision for gP_antibioticsyes    8.717426   2.233282   27.284848</span></span>
+<span><span class="co">#&gt; Precision for gA_antibioticsyes    5.225306   3.137607    8.275662</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="model-type-iv-pooled-exposure-effects-and-the-link-lambda">5. Model type IV: + pooled exposure effects and the link
@@ -362,22 +362,22 @@ become less abundant when present.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit4</span><span class="op">$</span><span class="va">lambda</span></span>
 <span><span class="co">#&gt;     score </span></span>
-<span><span class="co">#&gt; 0.4522391</span></span></code></pre></div>
+<span><span class="co">#&gt; 0.4518225</span></span></code></pre></div>
 <p>All hyperparameters: <code>lambda</code>, the spread of the score
 effects and of the adjustment effects.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fit4</span><span class="op">$</span><span class="va">fits</span><span class="op">$</span><span class="va">joint</span><span class="op">$</span><span class="va">summary.hyperpar</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"mean"</span>, <span class="st">"0.025quant"</span>, <span class="st">"0.975quant"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;                                         mean 0.025quant   0.975quant</span></span>
-<span><span class="co">#&gt; Precision for eA_score            68.3490407 18.3381212  200.2152117</span></span>
-<span><span class="co">#&gt; Precision for gP_age              42.7477623 11.6225862  120.1150771</span></span>
-<span><span class="co">#&gt; Precision for gA_age             102.3671635 38.2872385  249.1287473</span></span>
-<span><span class="co">#&gt; Precision for gP_sexmale          20.5488837  3.7173601   78.8088116</span></span>
-<span><span class="co">#&gt; Precision for gA_sexmale        1344.9356077 31.3776863 9064.3286345</span></span>
-<span><span class="co">#&gt; Precision for gP_bmi              11.4695770  6.1251964   20.6752237</span></span>
-<span><span class="co">#&gt; Precision for gA_bmi              29.9234134 17.6057258   48.5223540</span></span>
-<span><span class="co">#&gt; Precision for gP_antibioticsyes    9.0030074  2.2614203   28.4247920</span></span>
-<span><span class="co">#&gt; Precision for gA_antibioticsyes    5.2616979  3.1120289    8.3418719</span></span>
-<span><span class="co">#&gt; Beta for dPc_score                 0.4570628  0.3729071    0.5461405</span></span></code></pre></div>
+<span><span class="co">#&gt;                                        mean 0.025quant  0.975quant</span></span>
+<span><span class="co">#&gt; Precision for eA_score           71.9984235 21.1153890  209.937915</span></span>
+<span><span class="co">#&gt; Precision for gP_age             50.1089814 13.9159393  152.066572</span></span>
+<span><span class="co">#&gt; Precision for gA_age            106.4603023 36.6414939  274.788622</span></span>
+<span><span class="co">#&gt; Precision for gP_sexmale         21.4451560  4.3967589   81.110997</span></span>
+<span><span class="co">#&gt; Precision for gA_sexmale        688.7973307 39.4485922 4242.631101</span></span>
+<span><span class="co">#&gt; Precision for gP_bmi             11.4158626  6.0717120   20.281229</span></span>
+<span><span class="co">#&gt; Precision for gA_bmi             29.6236026 17.6742560   46.514557</span></span>
+<span><span class="co">#&gt; Precision for gP_antibioticsyes   9.6892256  2.4077111   31.935312</span></span>
+<span><span class="co">#&gt; Precision for gA_antibioticsyes   5.2772477  3.1519360    8.297808</span></span>
+<span><span class="co">#&gt; Beta for dPc_score                0.4572803  0.3742654    0.545847</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="compare-the-models">6. Compare the models<a class="anchor" aria-label="anchor" href="#compare-the-models"></a>
@@ -396,31 +396,31 @@ part.</p>
 <code class="sourceCode R"><span><span class="va">cmp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bm_criteria.html">bm_compare</a></span><span class="op">(</span><span class="st">"0"</span> <span class="op">=</span> <span class="va">fit0</span>, I <span class="op">=</span> <span class="va">fit1</span>, II <span class="op">=</span> <span class="va">fit2</span>, IV <span class="op">=</span> <span class="va">fit4</span><span class="op">)</span></span>
 <span><span class="co">#&gt; Criteria are compared on the features that all fits have in each part; mlik covers each fit's own data and is not comparable.</span></span>
 <span><span class="va">cmp</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"part"</span>, <span class="st">"features"</span>, <span class="st">"DIC"</span>, <span class="st">"WAIC"</span>, <span class="st">"LCPO"</span>, <span class="st">"dDIC"</span>, <span class="st">"dWAIC"</span>, <span class="st">"dLCPO"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;    model       part features       DIC      WAIC      LCPO     dDIC      dWAIC</span></span>
-<span><span class="co">#&gt; 1      0 prevalence      150  8316.258  8460.816 0.5683042 359.9699  480.44936</span></span>
-<span><span class="co">#&gt; 2      I prevalence      150  8316.258  8460.816 0.5683042 359.9699  480.44936</span></span>
-<span><span class="co">#&gt; 3     II prevalence      150  7997.062  8019.625 0.5350207  40.7741   39.25889</span></span>
-<span><span class="co">#&gt; 4     IV prevalence      150  7956.288  7980.367 0.5322543   0.0000    0.00000</span></span>
-<span><span class="co">#&gt; 5      0  abundance      122  8636.362  8636.864 1.3546489 179.8077  182.24829</span></span>
-<span><span class="co">#&gt; 6      I  abundance      122  9091.527  9096.038 1.4217952 634.9731  641.42236</span></span>
-<span><span class="co">#&gt; 7     II  abundance      122  8576.825  8577.990 1.3219492 120.2705  123.37358</span></span>
-<span><span class="co">#&gt; 8     IV  abundance      122  8456.554  8454.616 1.3002866   0.0000    0.00000</span></span>
-<span><span class="co">#&gt; 9      0      total       NA 16952.620 17097.680 0.8063933 539.7776  662.69765</span></span>
-<span><span class="co">#&gt; 10     I      total       NA 17407.785 17556.854 0.8267239 994.9430 1121.87171</span></span>
-<span><span class="co">#&gt; 11    II      total       NA 16573.887 16597.615 0.7732866 161.0446  162.63247</span></span>
-<span><span class="co">#&gt; 12    IV      total       NA 16412.842 16434.983 0.7647988   0.0000    0.00000</span></span>
+<span><span class="co">#&gt;    model       part features       DIC      WAIC      LCPO      dDIC      dWAIC</span></span>
+<span><span class="co">#&gt; 1      0 prevalence      150  8316.258  8460.816 0.5683042 359.90695  480.41039</span></span>
+<span><span class="co">#&gt; 2      I prevalence      150  8316.258  8460.816 0.5683042 359.90695  480.41039</span></span>
+<span><span class="co">#&gt; 3     II prevalence      150  7997.063  8019.626 0.5350207  40.71151   39.22021</span></span>
+<span><span class="co">#&gt; 4     IV prevalence      150  7956.351  7980.405 0.5322562   0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 5      0  abundance      122  8636.362  8636.864 1.3546489 180.19278  182.70682</span></span>
+<span><span class="co">#&gt; 6      I  abundance      122  9091.527  9096.038 1.4217952 635.35818  641.88088</span></span>
+<span><span class="co">#&gt; 7     II  abundance      122  8576.820  8577.983 1.3219483 120.65080  123.82592</span></span>
+<span><span class="co">#&gt; 8     IV  abundance      122  8456.169  8454.158 1.3002076   0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 9      0      total       NA 16952.620 17097.680 0.8063933 540.09973  663.11721</span></span>
+<span><span class="co">#&gt; 10     I      total       NA 17407.785 17556.854 0.8267239 995.26513 1122.29127</span></span>
+<span><span class="co">#&gt; 11    II      total       NA 16573.882 16597.609 0.7732863 161.36231  163.04613</span></span>
+<span><span class="co">#&gt; 12    IV      total       NA 16412.520 16434.563 0.7647762   0.00000    0.00000</span></span>
 <span><span class="co">#&gt;          dLCPO</span></span>
-<span><span class="co">#&gt; 1  0.036049907</span></span>
-<span><span class="co">#&gt; 2  0.036049906</span></span>
-<span><span class="co">#&gt; 3  0.002766386</span></span>
+<span><span class="co">#&gt; 1  0.036047985</span></span>
+<span><span class="co">#&gt; 2  0.036047985</span></span>
+<span><span class="co">#&gt; 3  0.002764485</span></span>
 <span><span class="co">#&gt; 4  0.000000000</span></span>
-<span><span class="co">#&gt; 5  0.054362283</span></span>
-<span><span class="co">#&gt; 6  0.121508642</span></span>
-<span><span class="co">#&gt; 7  0.021662655</span></span>
+<span><span class="co">#&gt; 5  0.054441259</span></span>
+<span><span class="co">#&gt; 6  0.121587618</span></span>
+<span><span class="co">#&gt; 7  0.021740668</span></span>
 <span><span class="co">#&gt; 8  0.000000000</span></span>
-<span><span class="co">#&gt; 9  0.041594520</span></span>
-<span><span class="co">#&gt; 10 0.061925067</span></span>
-<span><span class="co">#&gt; 11 0.008487790</span></span>
+<span><span class="co">#&gt; 9  0.041617093</span></span>
+<span><span class="co">#&gt; 10 0.061947640</span></span>
+<span><span class="co">#&gt; 11 0.008510086</span></span>
 <span><span class="co">#&gt; 12 0.000000000</span></span></code></pre></div>
 <p>Type 0 fits fewer taxa in the abundance part, so the comparison above
 uses only those. Without type 0, types I, II and IV are compared on all
@@ -428,25 +428,25 @@ the taxa they fit:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cmp2</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bm_criteria.html">bm_compare</a></span><span class="op">(</span>I <span class="op">=</span> <span class="va">fit1</span>, II <span class="op">=</span> <span class="va">fit2</span>, IV <span class="op">=</span> <span class="va">fit4</span><span class="op">)</span></span>
 <span><span class="va">cmp2</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"model"</span>, <span class="st">"part"</span>, <span class="st">"features"</span>, <span class="st">"DIC"</span>, <span class="st">"WAIC"</span>, <span class="st">"LCPO"</span>, <span class="st">"dDIC"</span>, <span class="st">"dWAIC"</span>, <span class="st">"dLCPO"</span><span class="op">)</span><span class="op">]</span></span>
-<span><span class="co">#&gt;   model       part features       DIC      WAIC      LCPO      dDIC      dWAIC</span></span>
-<span><span class="co">#&gt; 1     I prevalence      150  8316.258  8460.816 0.5683042  359.9699  480.44936</span></span>
-<span><span class="co">#&gt; 2    II prevalence      150  7997.062  8019.625 0.5350207   40.7741   39.25889</span></span>
-<span><span class="co">#&gt; 3    IV prevalence      150  7956.288  7980.367 0.5322543    0.0000    0.00000</span></span>
-<span><span class="co">#&gt; 4     I  abundance      149  9580.413  9546.452 1.4458889  688.3172  652.74100</span></span>
-<span><span class="co">#&gt; 5    II  abundance      149  9021.524  9022.726 1.3327008  129.4276  129.01439</span></span>
-<span><span class="co">#&gt; 6    IV  abundance      149  8892.096  8893.711 1.3082322    0.0000    0.00000</span></span>
-<span><span class="co">#&gt; 7     I      total       NA 17896.671 18007.268 0.8424891 1048.2870 1133.19036</span></span>
-<span><span class="co">#&gt; 8    II      total       NA 17018.586 17042.351 0.7842409  170.2017  168.27329</span></span>
-<span><span class="co">#&gt; 9    IV      total       NA 16848.384 16874.078 0.7746941    0.0000    0.00000</span></span>
+<span><span class="co">#&gt;   model       part features       DIC      WAIC      LCPO       dDIC      dWAIC</span></span>
+<span><span class="co">#&gt; 1     I prevalence      150  8316.258  8460.816 0.5683042  359.90695  480.41039</span></span>
+<span><span class="co">#&gt; 2    II prevalence      150  7997.063  8019.626 0.5350207   40.71151   39.22021</span></span>
+<span><span class="co">#&gt; 3    IV prevalence      150  7956.351  7980.405 0.5322562    0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 4     I  abundance      149  9580.413  9546.452 1.4458889  688.72743  653.22533</span></span>
+<span><span class="co">#&gt; 5    II  abundance      149  9021.518  9022.719 1.3326998  129.83279  129.49199</span></span>
+<span><span class="co">#&gt; 6    IV  abundance      149  8891.686  8893.227 1.3081486    0.00000    0.00000</span></span>
+<span><span class="co">#&gt; 7     I      total       NA 17896.671 18007.268 0.8424891 1048.63439 1133.63572</span></span>
+<span><span class="co">#&gt; 8    II      total       NA 17018.581 17042.345 0.7842406  170.54430  168.71220</span></span>
+<span><span class="co">#&gt; 9    IV      total       NA 16848.037 16873.632 0.7746692    0.00000    0.00000</span></span>
 <span><span class="co">#&gt;         dLCPO</span></span>
-<span><span class="co">#&gt; 1 0.036049906</span></span>
-<span><span class="co">#&gt; 2 0.002766386</span></span>
+<span><span class="co">#&gt; 1 0.036047985</span></span>
+<span><span class="co">#&gt; 2 0.002764485</span></span>
 <span><span class="co">#&gt; 3 0.000000000</span></span>
-<span><span class="co">#&gt; 4 0.137656672</span></span>
-<span><span class="co">#&gt; 5 0.024468539</span></span>
+<span><span class="co">#&gt; 4 0.137740319</span></span>
+<span><span class="co">#&gt; 5 0.024551172</span></span>
 <span><span class="co">#&gt; 6 0.000000000</span></span>
-<span><span class="co">#&gt; 7 0.067795035</span></span>
-<span><span class="co">#&gt; 8 0.009546816</span></span>
+<span><span class="co">#&gt; 7 0.067819848</span></span>
+<span><span class="co">#&gt; 8 0.009571327</span></span>
 <span><span class="co">#&gt; 9 0.000000000</span></span></code></pre></div>
 </div>
 <div class="section level3">
@@ -531,73 +531,73 @@ taxa fitted by type IV:</p>
 <span><span class="va">sig</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">sig</span><span class="op">$</span><span class="va">model</span>, <span class="va">sig</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lower_95"</span>, <span class="st">"upper_95"</span>,</span>
 <span>                                  <span class="st">"lfsr"</span>, <span class="st">"qval_individual"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;      feature      model       coef   lower_95     upper_95         lfsr</span></span>
-<span><span class="co">#&gt; 1  taxon_150  abundance -1.0417990 -1.2551967 -0.828401283 1.433493e-18</span></span>
-<span><span class="co">#&gt; 3  taxon_060  abundance -1.0820094 -1.4521869 -0.711831981 2.711885e-11</span></span>
-<span><span class="co">#&gt; 4  taxon_056  abundance -0.9268511 -1.2727395 -0.580962665 2.901192e-10</span></span>
-<span><span class="co">#&gt; 6  taxon_121  abundance -0.6645408 -0.9407482 -0.388333335 3.148255e-09</span></span>
-<span><span class="co">#&gt; 7  taxon_079  abundance  1.4923538  1.0734694  1.911238125 8.286535e-09</span></span>
-<span><span class="co">#&gt; 8  taxon_092  abundance -0.7617818 -1.0952188 -0.428344717 9.131419e-09</span></span>
-<span><span class="co">#&gt; 9  taxon_123  abundance -0.6032413 -0.8799107 -0.326571929 2.116315e-08</span></span>
-<span><span class="co">#&gt; 10 taxon_118  abundance -0.6756673 -0.9944882 -0.356846262 3.325935e-08</span></span>
-<span><span class="co">#&gt; 12 taxon_099  abundance -0.5783844 -0.8640688 -0.292700043 8.593751e-08</span></span>
-<span><span class="co">#&gt; 14 taxon_031  abundance -0.6619572 -0.9980062 -0.325908320 2.286193e-07</span></span>
-<span><span class="co">#&gt; 17 taxon_146  abundance -0.5671077 -0.8934091 -0.240806429 1.202745e-06</span></span>
-<span><span class="co">#&gt; 21 taxon_003  abundance -0.5927748 -0.9564571 -0.229092454 5.175358e-06</span></span>
-<span><span class="co">#&gt; 25 taxon_119  abundance  0.9382504  0.6276107  1.248890171 1.284937e-05</span></span>
-<span><span class="co">#&gt; 27 taxon_089  abundance -0.4051632 -0.7257370 -0.084589422 4.731714e-05</span></span>
-<span><span class="co">#&gt; 31 taxon_013  abundance -0.3437888 -0.6950932  0.007515577 5.394877e-04</span></span>
-<span><span class="co">#&gt; 33 taxon_040  abundance -0.3532022 -0.7341199  0.027715574 1.022757e-03</span></span>
-<span><span class="co">#&gt; 2  taxon_150 prevalence -2.7031025 -3.4440751 -1.962129864 4.337651e-13</span></span>
-<span><span class="co">#&gt; 5  taxon_060 prevalence -2.7586331 -3.6585048 -1.858761361 9.366086e-10</span></span>
-<span><span class="co">#&gt; 11 taxon_056 prevalence -2.3372972 -3.1617833 -1.512811141 1.378470e-08</span></span>
-<span><span class="co">#&gt; 13 taxon_079 prevalence  2.5093995  1.5702864  3.448512527 8.151092e-08</span></span>
-<span><span class="co">#&gt; 16 taxon_092 prevalence -1.9420288 -2.7087795 -1.175278055 3.449182e-07</span></span>
-<span><span class="co">#&gt; 18 taxon_146 prevalence -1.8456866 -2.5958930 -1.095480250 7.107051e-07</span></span>
-<span><span class="co">#&gt; 19 taxon_123 prevalence -1.7253043 -2.4317604 -1.018848242 8.480828e-07</span></span>
-<span><span class="co">#&gt; 20 taxon_121 prevalence -1.8093305 -2.5692409 -1.049420133 1.530880e-06</span></span>
-<span><span class="co">#&gt; 22 taxon_031 prevalence -1.6619933 -2.4129152 -0.911071471 7.191522e-06</span></span>
-<span><span class="co">#&gt; 24 taxon_118 prevalence -1.7581984 -2.5561965 -0.960200297 7.861319e-06</span></span>
-<span><span class="co">#&gt; 23 taxon_099 prevalence -1.4707095 -2.1400651 -0.801353975 8.295248e-06</span></span>
-<span><span class="co">#&gt; 26 taxon_003 prevalence -1.6459378 -2.4347979 -0.857077787 2.162280e-05</span></span>
-<span><span class="co">#&gt; 28 taxon_119 prevalence  1.1495042  0.5117089  1.787299586 2.058560e-04</span></span>
-<span><span class="co">#&gt; 30 taxon_089 prevalence -1.1415935 -1.7937038 -0.489483120 3.005249e-04</span></span>
-<span><span class="co">#&gt; 32 taxon_013 prevalence -1.1336585 -1.8334916 -0.433825340 7.493317e-04</span></span>
-<span><span class="co">#&gt; 35 taxon_040 prevalence -0.9842820 -1.6746468 -0.293917142 2.599786e-03</span></span>
-<span><span class="co">#&gt; 36 taxon_036 prevalence  1.0818816  0.3002184  1.863544836 3.336473e-03</span></span>
+<span><span class="co">#&gt; 1  taxon_150  abundance -1.0417203 -1.2550280 -0.828412570 1.429831e-18</span></span>
+<span><span class="co">#&gt; 3  taxon_060  abundance -1.0816555 -1.4516754 -0.711635537 2.776059e-11</span></span>
+<span><span class="co">#&gt; 4  taxon_056  abundance -0.9266200 -1.2724009 -0.580839048 2.961029e-10</span></span>
+<span><span class="co">#&gt; 6  taxon_121  abundance -0.6643663 -0.9406485 -0.388084142 3.253522e-09</span></span>
+<span><span class="co">#&gt; 7  taxon_079  abundance  1.4916220  1.0727562  1.910487697 8.490844e-09</span></span>
+<span><span class="co">#&gt; 8  taxon_092  abundance -0.7612550 -1.0948112 -0.427698770 9.462247e-09</span></span>
+<span><span class="co">#&gt; 9  taxon_123  abundance -0.6030921 -0.8797588 -0.326425402 2.164005e-08</span></span>
+<span><span class="co">#&gt; 10 taxon_118  abundance -0.6752663 -0.9942314 -0.356301138 3.433535e-08</span></span>
+<span><span class="co">#&gt; 12 taxon_099  abundance -0.5782608 -0.8639808 -0.292540821 8.768640e-08</span></span>
+<span><span class="co">#&gt; 14 taxon_031  abundance -0.6616866 -0.9978647 -0.325508442 2.343399e-07</span></span>
+<span><span class="co">#&gt; 17 taxon_146  abundance -0.5667955 -0.8932156 -0.240375353 1.228411e-06</span></span>
+<span><span class="co">#&gt; 21 taxon_003  abundance -0.5926499 -0.9562153 -0.229084444 5.187719e-06</span></span>
+<span><span class="co">#&gt; 25 taxon_119  abundance  0.9375395  0.6267630  1.248315942 1.322171e-05</span></span>
+<span><span class="co">#&gt; 27 taxon_089  abundance -0.4051258 -0.7258785 -0.084372970 4.786515e-05</span></span>
+<span><span class="co">#&gt; 31 taxon_013  abundance -0.3439403 -0.6950856  0.007204992 5.362963e-04</span></span>
+<span><span class="co">#&gt; 33 taxon_040  abundance -0.3529148 -0.7339533  0.028123647 1.031702e-03</span></span>
+<span><span class="co">#&gt; 2  taxon_150 prevalence -2.7047032 -3.4470332 -1.962373153 4.626265e-13</span></span>
+<span><span class="co">#&gt; 5  taxon_060 prevalence -2.7594856 -3.6601302 -1.858840986 9.558648e-10</span></span>
+<span><span class="co">#&gt; 11 taxon_056 prevalence -2.3376772 -3.1628563 -1.512497989 1.408497e-08</span></span>
+<span><span class="co">#&gt; 13 taxon_079 prevalence  2.5086248  1.5688933  3.448356236 8.377574e-08</span></span>
+<span><span class="co">#&gt; 16 taxon_092 prevalence -1.9415346 -2.7089724 -1.174096880 3.552029e-07</span></span>
+<span><span class="co">#&gt; 18 taxon_146 prevalence -1.8468109 -2.5978558 -1.095765920 7.194885e-07</span></span>
+<span><span class="co">#&gt; 19 taxon_123 prevalence -1.7258260 -2.4330662 -1.018585804 8.645425e-07</span></span>
+<span><span class="co">#&gt; 20 taxon_121 prevalence -1.8095773 -2.5706425 -1.048512219 1.579605e-06</span></span>
+<span><span class="co">#&gt; 22 taxon_031 prevalence -1.6615015 -2.4131044 -0.909898564 7.364007e-06</span></span>
+<span><span class="co">#&gt; 24 taxon_118 prevalence -1.7577517 -2.5567759 -0.958727600 8.101228e-06</span></span>
+<span><span class="co">#&gt; 23 taxon_099 prevalence -1.4703696 -2.1402737 -0.800465551 8.466350e-06</span></span>
+<span><span class="co">#&gt; 26 taxon_003 prevalence -1.6460403 -2.4351574 -0.856923198 2.172347e-05</span></span>
+<span><span class="co">#&gt; 28 taxon_119 prevalence  1.1477754  0.5098115  1.785739274 2.107715e-04</span></span>
+<span><span class="co">#&gt; 30 taxon_089 prevalence -1.1413933 -1.7939374 -0.488849279 3.037331e-04</span></span>
+<span><span class="co">#&gt; 32 taxon_013 prevalence -1.1334714 -1.8332315 -0.433711207 7.498301e-04</span></span>
+<span><span class="co">#&gt; 35 taxon_040 prevalence -0.9834509 -1.6738907 -0.293011059 2.621275e-03</span></span>
+<span><span class="co">#&gt; 36 taxon_036 prevalence  1.0810225  0.2991647  1.862880342 3.365061e-03</span></span>
 <span><span class="co">#&gt;    qval_individual</span></span>
-<span><span class="co">#&gt; 1     4.271810e-16</span></span>
-<span><span class="co">#&gt; 3     4.040709e-09</span></span>
-<span><span class="co">#&gt; 4     2.881851e-08</span></span>
-<span><span class="co">#&gt; 6     2.345450e-07</span></span>
-<span><span class="co">#&gt; 7     4.535272e-07</span></span>
-<span><span class="co">#&gt; 8     4.535272e-07</span></span>
-<span><span class="co">#&gt; 9     9.009454e-07</span></span>
-<span><span class="co">#&gt; 10    1.238911e-06</span></span>
-<span><span class="co">#&gt; 12    2.845486e-06</span></span>
-<span><span class="co">#&gt; 14    6.812856e-06</span></span>
-<span><span class="co">#&gt; 17    3.258345e-05</span></span>
-<span><span class="co">#&gt; 21    1.285214e-04</span></span>
-<span><span class="co">#&gt; 25    2.945471e-04</span></span>
-<span><span class="co">#&gt; 27    1.007179e-03</span></span>
-<span><span class="co">#&gt; 31    1.071782e-02</span></span>
-<span><span class="co">#&gt; 33    1.904884e-02</span></span>
-<span><span class="co">#&gt; 2     1.301295e-10</span></span>
-<span><span class="co">#&gt; 5     1.404913e-07</span></span>
-<span><span class="co">#&gt; 11    1.378470e-06</span></span>
-<span><span class="co">#&gt; 13    6.113319e-06</span></span>
-<span><span class="co">#&gt; 16    2.069509e-05</span></span>
-<span><span class="co">#&gt; 18    3.553526e-05</span></span>
-<span><span class="co">#&gt; 19    3.634640e-05</span></span>
-<span><span class="co">#&gt; 20    5.740801e-05</span></span>
-<span><span class="co">#&gt; 22    2.262340e-04</span></span>
-<span><span class="co">#&gt; 24    2.262340e-04</span></span>
-<span><span class="co">#&gt; 23    2.262340e-04</span></span>
-<span><span class="co">#&gt; 26    5.405700e-04</span></span>
-<span><span class="co">#&gt; 28    4.750522e-03</span></span>
-<span><span class="co">#&gt; 30    6.439818e-03</span></span>
-<span><span class="co">#&gt; 32    1.498663e-02</span></span>
-<span><span class="co">#&gt; 35    4.874599e-02</span></span>
-<span><span class="co">#&gt; 36    5.887893e-02</span></span></code></pre></div>
+<span><span class="co">#&gt; 1     4.260896e-16</span></span>
+<span><span class="co">#&gt; 3     4.136328e-09</span></span>
+<span><span class="co">#&gt; 4     2.941289e-08</span></span>
+<span><span class="co">#&gt; 6     2.423874e-07</span></span>
+<span><span class="co">#&gt; 7     4.699583e-07</span></span>
+<span><span class="co">#&gt; 8     4.699583e-07</span></span>
+<span><span class="co">#&gt; 9     9.212479e-07</span></span>
+<span><span class="co">#&gt; 10    1.278992e-06</span></span>
+<span><span class="co">#&gt; 12    2.903394e-06</span></span>
+<span><span class="co">#&gt; 14    6.983329e-06</span></span>
+<span><span class="co">#&gt; 17    3.327877e-05</span></span>
+<span><span class="co">#&gt; 21    1.288283e-04</span></span>
+<span><span class="co">#&gt; 25    3.030822e-04</span></span>
+<span><span class="co">#&gt; 27    1.018844e-03</span></span>
+<span><span class="co">#&gt; 31    1.065442e-02</span></span>
+<span><span class="co">#&gt; 33    1.921545e-02</span></span>
+<span><span class="co">#&gt; 2     1.387879e-10</span></span>
+<span><span class="co">#&gt; 5     1.433797e-07</span></span>
+<span><span class="co">#&gt; 11    1.408497e-06</span></span>
+<span><span class="co">#&gt; 13    6.283180e-06</span></span>
+<span><span class="co">#&gt; 16    2.131217e-05</span></span>
+<span><span class="co">#&gt; 18    3.597442e-05</span></span>
+<span><span class="co">#&gt; 19    3.705182e-05</span></span>
+<span><span class="co">#&gt; 20    5.923519e-05</span></span>
+<span><span class="co">#&gt; 22    2.309004e-04</span></span>
+<span><span class="co">#&gt; 24    2.309004e-04</span></span>
+<span><span class="co">#&gt; 23    2.309004e-04</span></span>
+<span><span class="co">#&gt; 26    5.430866e-04</span></span>
+<span><span class="co">#&gt; 28    4.863958e-03</span></span>
+<span><span class="co">#&gt; 30    6.508567e-03</span></span>
+<span><span class="co">#&gt; 32    1.499660e-02</span></span>
+<span><span class="co">#&gt; 35    4.914891e-02</span></span>
+<span><span class="co">#&gt; 36    5.938343e-02</span></span></code></pre></div>
 <p><strong>Q2. In which direction?</strong> <code>prob_positive</code>
 is the posterior probability that the effect is above the reference.</p>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
@@ -669,24 +669,24 @@ are on the log-odds scale: the odds ratio is <code>exp(coef)</code>.</p>
 <span><span class="co">#&gt; 30 taxon_089 prevalence  odds ratio  0.32        0.17        0.61</span></span>
 <span><span class="co">#&gt; 32 taxon_013 prevalence  odds ratio  0.32        0.16        0.65</span></span>
 <span><span class="co">#&gt; 35 taxon_040 prevalence  odds ratio  0.37        0.19        0.75</span></span>
-<span><span class="co">#&gt; 36 taxon_036 prevalence  odds ratio  2.95        1.35        6.45</span></span>
-<span><span class="co">#&gt; 28 taxon_119 prevalence  odds ratio  3.16        1.67        5.97</span></span>
-<span><span class="co">#&gt; 13 taxon_079 prevalence  odds ratio 12.30        4.81       31.45</span></span></code></pre></div>
+<span><span class="co">#&gt; 36 taxon_036 prevalence  odds ratio  2.95        1.35        6.44</span></span>
+<span><span class="co">#&gt; 28 taxon_119 prevalence  odds ratio  3.15        1.66        5.96</span></span>
+<span><span class="co">#&gt; 13 taxon_079 prevalence  odds ratio 12.29        4.80       31.45</span></span></code></pre></div>
 <p><strong>Q6. Which taxa should we validate first?</strong> The ranking
 by <code>lfsr</code>, smallest first, whether selected or not.</p>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ok4</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">ok4</span><span class="op">$</span><span class="va">lfsr</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"model"</span>, <span class="st">"coef"</span>, <span class="st">"lfsr"</span>, <span class="st">"qval_individual"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      feature      model       coef         lfsr qval_individual</span></span>
-<span><span class="co">#&gt; 1  taxon_150  abundance -1.0417990 1.433493e-18    4.271810e-16</span></span>
-<span><span class="co">#&gt; 2  taxon_150 prevalence -2.7031025 4.337651e-13    1.301295e-10</span></span>
-<span><span class="co">#&gt; 3  taxon_060  abundance -1.0820094 2.711885e-11    4.040709e-09</span></span>
-<span><span class="co">#&gt; 4  taxon_056  abundance -0.9268511 2.901192e-10    2.881851e-08</span></span>
-<span><span class="co">#&gt; 5  taxon_060 prevalence -2.7586331 9.366086e-10    1.404913e-07</span></span>
-<span><span class="co">#&gt; 6  taxon_121  abundance -0.6645408 3.148255e-09    2.345450e-07</span></span>
-<span><span class="co">#&gt; 7  taxon_079  abundance  1.4923538 8.286535e-09    4.535272e-07</span></span>
-<span><span class="co">#&gt; 8  taxon_092  abundance -0.7617818 9.131419e-09    4.535272e-07</span></span>
-<span><span class="co">#&gt; 11 taxon_056 prevalence -2.3372972 1.378470e-08    1.378470e-06</span></span>
-<span><span class="co">#&gt; 9  taxon_123  abundance -0.6032413 2.116315e-08    9.009454e-07</span></span></code></pre></div>
+<span><span class="co">#&gt; 1  taxon_150  abundance -1.0417203 1.429831e-18    4.260896e-16</span></span>
+<span><span class="co">#&gt; 2  taxon_150 prevalence -2.7047032 4.626265e-13    1.387879e-10</span></span>
+<span><span class="co">#&gt; 3  taxon_060  abundance -1.0816555 2.776059e-11    4.136328e-09</span></span>
+<span><span class="co">#&gt; 4  taxon_056  abundance -0.9266200 2.961029e-10    2.941289e-08</span></span>
+<span><span class="co">#&gt; 5  taxon_060 prevalence -2.7594856 9.558648e-10    1.433797e-07</span></span>
+<span><span class="co">#&gt; 6  taxon_121  abundance -0.6643663 3.253522e-09    2.423874e-07</span></span>
+<span><span class="co">#&gt; 7  taxon_079  abundance  1.4916220 8.490844e-09    4.699583e-07</span></span>
+<span><span class="co">#&gt; 8  taxon_092  abundance -0.7612550 9.462247e-09    4.699583e-07</span></span>
+<span><span class="co">#&gt; 11 taxon_056 prevalence -2.3376772 1.408497e-08    1.408497e-06</span></span>
+<span><span class="co">#&gt; 9  taxon_123  abundance -0.6030921 2.164005e-08    9.212479e-07</span></span></code></pre></div>
 <p><strong>Q7. How likely is a large change?</strong> The posterior
 probability that the abundance changes more than two-fold per standard
 deviation of the score (|log2 effect| &gt; 1), with the normal
@@ -697,16 +697,16 @@ approximation of the posterior.</p>
 <span><span class="va">ab4</span><span class="op">$</span><span class="va">p_two_fold</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span>, <span class="va">delta</span>, <span class="va">ab4</span><span class="op">$</span><span class="va">stderr</span><span class="op">)</span> <span class="op">+</span> <span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">pnorm</a></span><span class="op">(</span><span class="fl">1</span>, <span class="va">delta</span>, <span class="va">ab4</span><span class="op">$</span><span class="va">stderr</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">ab4</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">ab4</span><span class="op">$</span><span class="va">p_two_fold</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"coef"</span>, <span class="st">"stderr"</span>, <span class="st">"p_two_fold"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      feature       coef    stderr p_two_fold</span></span>
-<span><span class="co">#&gt; 1  taxon_150 -1.0417990 0.1085677      0.996</span></span>
-<span><span class="co">#&gt; 3  taxon_060 -1.0820094 0.1882904      0.961</span></span>
-<span><span class="co">#&gt; 7  taxon_079  1.4923538 0.2133616      0.871</span></span>
-<span><span class="co">#&gt; 4  taxon_056 -0.9268511 0.1758448      0.844</span></span>
-<span><span class="co">#&gt; 8  taxon_092 -0.7617818 0.1695534      0.529</span></span>
-<span><span class="co">#&gt; 10 taxon_118 -0.6756673 0.1621760      0.325</span></span>
-<span><span class="co">#&gt; 14 taxon_031 -0.6619572 0.1707121      0.304</span></span>
-<span><span class="co">#&gt; 6  taxon_121 -0.6645408 0.1405055      0.273</span></span>
-<span><span class="co">#&gt; 21 taxon_003 -0.5927748 0.1849202      0.199</span></span>
-<span><span class="co">#&gt; 9  taxon_123 -0.6032413 0.1406871      0.150</span></span></code></pre></div>
+<span><span class="co">#&gt; 1  taxon_150 -1.0417203 0.1085216      0.996</span></span>
+<span><span class="co">#&gt; 3  taxon_060 -1.0816555 0.1882062      0.961</span></span>
+<span><span class="co">#&gt; 7  taxon_079  1.4916220 0.2133502      0.871</span></span>
+<span><span class="co">#&gt; 4  taxon_056 -0.9266200 0.1757862      0.843</span></span>
+<span><span class="co">#&gt; 8  taxon_092 -0.7612550 0.1696123      0.528</span></span>
+<span><span class="co">#&gt; 10 taxon_118 -0.6752663 0.1622488      0.324</span></span>
+<span><span class="co">#&gt; 14 taxon_031 -0.6616866 0.1707752      0.304</span></span>
+<span><span class="co">#&gt; 6  taxon_121 -0.6643663 0.1405432      0.273</span></span>
+<span><span class="co">#&gt; 21 taxon_003 -0.5926499 0.1848567      0.198</span></span>
+<span><span class="co">#&gt; 9  taxon_123 -0.6030921 0.1406852      0.149</span></span></code></pre></div>
 <p><strong>Q8. Do prevalence and abundance change together?</strong> The
 posterior of <code>lambda</code> against its prior N(0, 1) answers it
 for all taxa at once, with P(<code>lambda</code> &gt; 0 | data):</p>
@@ -734,16 +734,16 @@ probability of each sign pattern, for example P(prevalence effect &gt;
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">jp4</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="op">-</span><span class="va">jp4</span><span class="op">$</span><span class="va">p_pattern</span><span class="op">)</span>,</span>
 <span>         <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"feature"</span>, <span class="st">"mean_prevalence"</span>, <span class="st">"mean_abundance"</span>, <span class="st">"cor"</span>, <span class="st">"pattern"</span>, <span class="st">"p_pattern"</span><span class="op">)</span><span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       feature mean_prevalence mean_abundance       cor       pattern p_pattern</span></span>
-<span><span class="co">#&gt; 149 taxon_150       -2.703103     -1.2925004 0.5699860 Both negative 1.0000000</span></span>
-<span><span class="co">#&gt; 59  taxon_060       -2.758633     -1.3327108 0.7577927 Both negative 1.0000000</span></span>
-<span><span class="co">#&gt; 55  taxon_056       -2.337297     -1.1775525 0.7240459 Both negative 1.0000000</span></span>
-<span><span class="co">#&gt; 78  taxon_079        2.509399      1.2416524 0.7915365 Both positive 0.9999999</span></span>
-<span><span class="co">#&gt; 91  taxon_092       -1.942029     -1.0124831 0.6992397 Both negative 0.9999997</span></span>
-<span><span class="co">#&gt; 122 taxon_123       -1.725304     -0.8539427 0.6303224 Both negative 0.9999992</span></span>
-<span><span class="co">#&gt; 145 taxon_146       -1.845687     -0.8178091 0.6884624 Both negative 0.9999990</span></span>
-<span><span class="co">#&gt; 120 taxon_121       -1.809331     -0.9152421 0.6497876 Both negative 0.9999985</span></span>
-<span><span class="co">#&gt; 30  taxon_031       -1.661993     -0.9126586 0.6945301 Both negative 0.9999928</span></span>
-<span><span class="co">#&gt; 117 taxon_118       -1.758198     -0.9263686 0.6986849 Both negative 0.9999921</span></span></code></pre></div>
+<span><span class="co">#&gt; 149 taxon_150       -2.704703     -1.2924239 0.5689790 Both negative 1.0000000</span></span>
+<span><span class="co">#&gt; 59  taxon_060       -2.759486     -1.3323591 0.7568647 Both negative 1.0000000</span></span>
+<span><span class="co">#&gt; 55  taxon_056       -2.337677     -1.1773236 0.7230458 Both negative 1.0000000</span></span>
+<span><span class="co">#&gt; 78  taxon_079        2.508625      1.2409184 0.7907568 Both positive 0.9999999</span></span>
+<span><span class="co">#&gt; 91  taxon_092       -1.941535     -1.0119586 0.6983662 Both negative 0.9999996</span></span>
+<span><span class="co">#&gt; 122 taxon_123       -1.725826     -0.8537957 0.6292973 Both negative 0.9999991</span></span>
+<span><span class="co">#&gt; 145 taxon_146       -1.846811     -0.8174991 0.6876232 Both negative 0.9999989</span></span>
+<span><span class="co">#&gt; 120 taxon_121       -1.809577     -0.9150699 0.6489763 Both negative 0.9999984</span></span>
+<span><span class="co">#&gt; 30  taxon_031       -1.661502     -0.9123902 0.6936499 Both negative 0.9999926</span></span>
+<span><span class="co">#&gt; 117 taxon_118       -1.757752     -0.9259699 0.6979344 Both negative 0.9999919</span></span></code></pre></div>
 <p>Three contrasting taxa: <code>taxon_079</code> (clearly up),
 <code>taxon_060</code> (clearly down) and <code>taxon_024</code>, a rare
 taxon with three non-zero samples whose posterior spans the four
@@ -764,16 +764,16 @@ abundance data.</p>
 <div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">fit4</span><span class="op">$</span><span class="va">decomposition</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">fit4</span><span class="op">$</span><span class="va">decomposition</span><span class="op">$</span><span class="va">shared</span><span class="op">)</span>, decreasing <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, <span class="op">]</span>, <span class="fl">10</span><span class="op">)</span></span>
 <span><span class="co">#&gt;       feature  name    common     shared    specific      total reference</span></span>
-<span><span class="co">#&gt; 59  taxon_060 score 0.1900832 -1.2114693 -0.06062330 -1.0820094 0.2507014</span></span>
-<span><span class="co">#&gt; 149 taxon_150 score 0.1900832 -1.1863562 -0.04552597 -1.0417990 0.2507014</span></span>
-<span><span class="co">#&gt; 78  taxon_079 score 0.1900832  1.1709411  0.13132947  1.4923538 0.2507014</span></span>
-<span><span class="co">#&gt; 55  taxon_056 score 0.1900832 -1.0209248 -0.09600950 -0.9268511 0.2507014</span></span>
-<span><span class="co">#&gt; 91  taxon_092 score 0.1900832 -0.8421690 -0.10969602 -0.7617818 0.2507014</span></span>
-<span><span class="co">#&gt; 145 taxon_146 score 0.1900832 -0.7985992  0.04140826 -0.5671077 0.2507014</span></span>
-<span><span class="co">#&gt; 120 taxon_121 score 0.1900832 -0.7821576 -0.07246635 -0.6645408 0.2507014</span></span>
-<span><span class="co">#&gt; 117 taxon_118 score 0.1900832 -0.7590337 -0.10671678 -0.6756673 0.2507014</span></span>
-<span><span class="co">#&gt; 122 taxon_123 score 0.1900832 -0.7441577 -0.04916685 -0.6032413 0.2507014</span></span>
-<span><span class="co">#&gt; 30  taxon_031 score 0.1900832 -0.7155260 -0.13651445 -0.6619572 0.2507014</span></span></code></pre></div>
+<span><span class="co">#&gt; 59  taxon_060 score 0.1900658 -1.2107114 -0.06100990 -1.0816555 0.2507036</span></span>
+<span><span class="co">#&gt; 149 taxon_150 score 0.1900658 -1.1859594 -0.04582668 -1.0417203 0.2507036</span></span>
+<span><span class="co">#&gt; 78  taxon_079 score 0.1900658  1.1695393  0.13201687  1.4916220 0.2507036</span></span>
+<span><span class="co">#&gt; 55  taxon_056 score 0.1900658 -1.0201289 -0.09655692 -0.9266200 0.2507036</span></span>
+<span><span class="co">#&gt; 91  taxon_092 score 0.1900658 -0.8411428 -0.11017802 -0.7612550 0.2507036</span></span>
+<span><span class="co">#&gt; 145 taxon_146 score 0.1900658 -0.7983444  0.04148311 -0.5667955 0.2507036</span></span>
+<span><span class="co">#&gt; 120 taxon_121 score 0.1900658 -0.7815215 -0.07291065 -0.6643663 0.2507036</span></span>
+<span><span class="co">#&gt; 117 taxon_118 score 0.1900658 -0.7581055 -0.10722656 -0.6752663 0.2507036</span></span>
+<span><span class="co">#&gt; 122 taxon_123 score 0.1900658 -0.7436807 -0.04947720 -0.6030921 0.2507036</span></span>
+<span><span class="co">#&gt; 30  taxon_031 score 0.1900658 -0.7146175 -0.13713484 -0.6616866 0.2507036</span></span></code></pre></div>
 <div class="section level3">
 <h3 id="more-plots">More plots<a class="anchor" aria-label="anchor" href="#more-plots"></a>
 </h3>
@@ -804,13 +804,13 @@ estimate.</p>
 <span><span class="op">}</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;    type      model      coef  lower_95    upper_95         lfsr</span></span>
 <span><span class="co">#&gt; 1     0  abundance -1.063834 -1.263506 -0.86416185 3.018496e-15</span></span>
-<span><span class="co">#&gt; 58    0 prevalence -1.924357 -3.663486 -0.18522692 1.505232e-02</span></span>
-<span><span class="co">#&gt; 11    I  abundance -1.062338 -1.320737 -0.80394028 3.761720e-14</span></span>
-<span><span class="co">#&gt; 56    I prevalence -1.924357 -3.663486 -0.18522692 1.505232e-02</span></span>
-<span><span class="co">#&gt; 12   II  abundance -1.065667 -1.296438 -0.83489543 3.658649e-19</span></span>
-<span><span class="co">#&gt; 51   II prevalence -1.775760 -3.451648 -0.09987147 1.891165e-02</span></span>
-<span><span class="co">#&gt; 13   IV  abundance -1.041799 -1.255197 -0.82840128 1.433493e-18</span></span>
-<span><span class="co">#&gt; 2    IV prevalence -2.703103 -3.444075 -1.96212986 4.337651e-13</span></span></code></pre></div>
+<span><span class="co">#&gt; 58    0 prevalence -1.924357 -3.663486 -0.18522693 1.505232e-02</span></span>
+<span><span class="co">#&gt; 11    I  abundance -1.062338 -1.320737 -0.80394028 3.761719e-14</span></span>
+<span><span class="co">#&gt; 56    I prevalence -1.924357 -3.663486 -0.18522690 1.505232e-02</span></span>
+<span><span class="co">#&gt; 12   II  abundance -1.065667 -1.296437 -0.83489613 3.658455e-19</span></span>
+<span><span class="co">#&gt; 51   II prevalence -1.775759 -3.451648 -0.09986913 1.891178e-02</span></span>
+<span><span class="co">#&gt; 13   IV  abundance -1.041720 -1.255028 -0.82841257 1.429831e-18</span></span>
+<span><span class="co">#&gt; 2    IV prevalence -2.704703 -3.447033 -1.96237315 4.626265e-13</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
