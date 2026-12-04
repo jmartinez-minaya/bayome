@@ -40,12 +40,23 @@
 #'   present in every case).
 #' @param fixed_sd_abundance Prior standard deviation of the common effects
 #'   (log2 abundance scale) in the abundance part.
-#' @param adjustment_sd Prior standard deviation, in both parts (log-odds
-#'   for prevalence, log2 for abundance), of the per-feature effects that
-#'   are not pooled: adjustment effects in model types `"0"` and `"I"`, and
-#'   abundance deviations of the exposure in types `"0"`, `"I"`, `"II"` and
-#'   `"V"`. The default, 2.5, is weakly informative for standardised
-#'   covariates.
+#' @param adjustment_sd Prior standard deviation of the per-feature effects
+#'   that are not pooled, in both parts: a shortcut that sets
+#'   `adjustment_sd_prevalence` and `adjustment_sd_abundance` together. The
+#'   default, 2.5, is weakly informative for standardised covariates.
+#' @param adjustment_sd_prevalence Prior standard deviation, on the log-odds
+#'   scale, of the per-feature adjustment effects of the prevalence part in
+#'   model types `"0"` and `"I"` (not pooled). Default: `adjustment_sd`. Keep
+#'   it moderate (about 2.5, as Gelman et al. 2008): with a flat prior, a
+#'   feature with almost no absences can be quasi-separated by an adjustment
+#'   covariate with an extreme value in one sample.
+#' @param adjustment_sd_abundance Prior standard deviation, on the log2
+#'   scale, of the per-feature effects of the abundance part that are not
+#'   pooled: adjustment effects in model types `"0"` and `"I"`, and
+#'   deviations of the exposure effect (`e_jk`) in types `"0"`, `"I"`,
+#'   `"II"` and `"V"`. Default: `adjustment_sd`. A larger value (for example
+#'   10) removes the shrinkage of large effects in features with few
+#'   non-zero samples, without loosening the prevalence part.
 #' @param residual Prior of the residual variances of the abundance part,
 #'   one per feature, `sigma2_j ~ scaled-Inv-chi2(d0, s0^2)`, used by the
 #'   `"vb"` updates of model types `"I"` to `"V"` (type `"0"` gives each
@@ -62,9 +73,10 @@
 #'     variance towards `s0_2`.
 #'
 #' @return An object of class `bm_prior`: a list with `hyper` (the `hyper`
-#'   lists passed to INLA's `f()`), `fixed` (prior precisions for the
-#'   `prevalence` and `abundance` parts and for the unpooled per-feature
-#'   effects, `adjustment`) and `residual` (`NULL` or `c(d0 = , s0_2 = )`).
+#'   lists passed to INLA's `f()`), `fixed` (prior precisions of the common
+#'   effects of the `prevalence` and `abundance` parts and of the unpooled
+#'   per-feature effects of each part, `adjustment_prevalence` and
+#'   `adjustment_abundance`) and `residual` (`NULL` or `c(d0 = , s0_2 = )`).
 #' @examples
 #' bm_prior(random = c(0.5, 0.01))
 #' bm_prior(residual = c(3, 1))
@@ -73,7 +85,10 @@
 bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
                      strata_log_prec = -10, intercept_sd_prevalence = 5,
                      fixed_sd_prevalence = 2.5, fixed_sd_abundance = 10,
-                     adjustment_sd = 2.5, residual = NULL) {
+                     adjustment_sd = 2.5,
+                     adjustment_sd_prevalence = adjustment_sd,
+                     adjustment_sd_abundance = adjustment_sd,
+                     residual = NULL) {
   check_pc <- function(p, name) {
     if (!is.numeric(p) || length(p) != 2 || p[1] <= 0 || p[2] <= 0 || p[2] >= 1) {
       stop(sprintf("`%s` must be c(u, alpha) with u > 0 and 0 < alpha < 1.", name),
@@ -82,13 +97,20 @@ bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
   }
   check_pc(random, "random")
   check_pc(ordered, "ordered")
-  if (!is.numeric(fixed_sd_prevalence) || length(fixed_sd_prevalence) != 1 ||
-      fixed_sd_prevalence <= 0 || !is.numeric(fixed_sd_abundance) ||
-      length(fixed_sd_abundance) != 1 || fixed_sd_abundance <= 0 ||
-      !is.numeric(adjustment_sd) || length(adjustment_sd) != 1 ||
-      adjustment_sd <= 0) {
-    stop("Fixed-effect prior standard deviations must be positive numbers.",
-         call. = FALSE)
+  sds <- list(fixed_sd_prevalence = fixed_sd_prevalence,
+              fixed_sd_abundance = fixed_sd_abundance, adjustment_sd = adjustment_sd,
+              adjustment_sd_prevalence = adjustment_sd_prevalence,
+              adjustment_sd_abundance = adjustment_sd_abundance)
+  # (the adjustment sds are precisions of INLA iid terms, so they must be
+  # finite; the common effects accept Inf, a flat prior)
+  bad <- !vapply(names(sds), function(nm) {
+    s <- sds[[nm]]
+    is.numeric(s) && length(s) == 1 && !is.na(s) && s > 0 &&
+      (is.finite(s) || startsWith(nm, "fixed_"))
+  }, logical(1))
+  if (any(bad)) {
+    stop(sprintf("Fixed-effect prior standard deviations must be positive numbers: %s.",
+                 paste0("`", names(sds)[bad], "`", collapse = ", ")), call. = FALSE)
   }
   if (!is.numeric(intercept_sd_prevalence) || length(intercept_sd_prevalence) != 1 ||
       is.na(intercept_sd_prevalence) || intercept_sd_prevalence <= 0) {
@@ -120,7 +142,8 @@ bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
       ),
       fixed = list(prevalence = 1 / fixed_sd_prevalence^2,
                    abundance = 1 / fixed_sd_abundance^2,
-                   adjustment = 1 / adjustment_sd^2),
+                   adjustment_prevalence = 1 / adjustment_sd_prevalence^2,
+                   adjustment_abundance = 1 / adjustment_sd_abundance^2),
       residual = residual
     ),
     class = "bm_prior"

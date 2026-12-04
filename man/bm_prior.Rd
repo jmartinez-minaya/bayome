@@ -12,6 +12,8 @@ bm_prior(
   fixed_sd_prevalence = 2.5,
   fixed_sd_abundance = 10,
   adjustment_sd = 2.5,
+  adjustment_sd_prevalence = adjustment_sd,
+  adjustment_sd_abundance = adjustment_sd,
   residual = NULL
 )
 }
@@ -57,12 +59,25 @@ present in every case).}
 \item{fixed_sd_abundance}{Prior standard deviation of the common effects
 (log2 abundance scale) in the abundance part.}
 
-\item{adjustment_sd}{Prior standard deviation, in both parts (log-odds
-for prevalence, log2 for abundance), of the per-feature effects that
-are not pooled: adjustment effects in model types \code{"0"} and \code{"I"}, and
-abundance deviations of the exposure in types \code{"0"}, \code{"I"}, \code{"II"} and
-\code{"V"}. The default, 2.5, is weakly informative for standardised
-covariates.}
+\item{adjustment_sd}{Prior standard deviation of the per-feature effects
+that are not pooled, in both parts: a shortcut that sets
+\code{adjustment_sd_prevalence} and \code{adjustment_sd_abundance} together. The
+default, 2.5, is weakly informative for standardised covariates.}
+
+\item{adjustment_sd_prevalence}{Prior standard deviation, on the log-odds
+scale, of the per-feature adjustment effects of the prevalence part in
+model types \code{"0"} and \code{"I"} (not pooled). Default: \code{adjustment_sd}. Keep
+it moderate (about 2.5, as Gelman et al. 2008): with a flat prior, a
+feature with almost no absences can be quasi-separated by an adjustment
+covariate with an extreme value in one sample.}
+
+\item{adjustment_sd_abundance}{Prior standard deviation, on the log2
+scale, of the per-feature effects of the abundance part that are not
+pooled: adjustment effects in model types \code{"0"} and \code{"I"}, and
+deviations of the exposure effect (\code{e_jk}) in types \code{"0"}, \code{"I"},
+\code{"II"} and \code{"V"}. Default: \code{adjustment_sd}. A larger value (for example
+10) removes the shrinkage of large effects in features with few
+non-zero samples, without loosening the prevalence part.}
 
 \item{residual}{Prior of the residual variances of the abundance part,
 one per feature, \code{sigma2_j ~ scaled-Inv-chi2(d0, s0^2)}, used by the
@@ -83,9 +98,10 @@ variance towards \code{s0_2}.
 }
 \value{
 An object of class \code{bm_prior}: a list with \code{hyper} (the \code{hyper}
-lists passed to INLA's \code{f()}), \code{fixed} (prior precisions for the
-\code{prevalence} and \code{abundance} parts and for the unpooled per-feature
-effects, \code{adjustment}) and \code{residual} (\code{NULL} or \code{c(d0 = , s0_2 = )}).
+lists passed to INLA's \code{f()}), \code{fixed} (prior precisions of the common
+effects of the \code{prevalence} and \code{abundance} parts and of the unpooled
+per-feature effects of each part, \code{adjustment_prevalence} and
+\code{adjustment_abundance}) and \code{residual} (\code{NULL} or \code{c(d0 = , s0_2 = )}).
 }
 \description{
 Collects the priors used by bayome. Precisions of random effects and of

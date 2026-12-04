@@ -250,6 +250,44 @@ test_that("the prevalence intercept has its own prior, separate from strata", {
   expect_error(bm_prior(intercept_sd_prevalence = c(1, 2)), "intercept_sd_prevalence")
 })
 
+test_that("adjustment_sd sets both parts; each part can be set on its own", {
+  f <- bm_prior()$fixed
+  expect_equal(f$adjustment_prevalence, 1 / 2.5^2)
+  expect_equal(f$adjustment_abundance, 1 / 2.5^2)
+  f <- bm_prior(adjustment_sd = 4)$fixed
+  expect_equal(c(f$adjustment_prevalence, f$adjustment_abundance), c(1, 1) / 16)
+  f <- bm_prior(adjustment_sd_prevalence = 2.5, adjustment_sd_abundance = 10)$fixed
+  expect_equal(c(f$adjustment_prevalence, f$adjustment_abundance), 1 / c(2.5, 10)^2)
+  f <- bm_prior(adjustment_sd = 10, adjustment_sd_prevalence = 2)$fixed
+  expect_equal(c(f$adjustment_prevalence, f$adjustment_abundance), 1 / c(2, 10)^2)
+  expect_error(bm_prior(adjustment_sd_abundance = -1), "adjustment_sd_abundance")
+  expect_error(bm_prior(adjustment_sd_prevalence = Inf), "adjustment_sd_prevalence")
+})
+
+test_that("the two adjustment priors reach their INLA terms", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 4)
+  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis + age, model_type = "0",
+                prior = bm_prior(adjustment_sd_prevalence = 2, adjustment_sd_abundance = 8),
+                save_models = TRUE, verbosity = "quiet")
+  # the fixed log-precisions INLA used for the age effects of each part
+  ah <- fit$fits$joint$all.hyper$random
+  init <- function(term) {
+    i <- which(vapply(ah, function(z) identical(z$hyperid, term) ||
+                        identical(z$label, term), logical(1)))
+    as.numeric(ah[[i]]$hyper$theta$initial)
+  }
+  expect_equal(init("gP_age"), log(1 / 4))
+  expect_equal(init("gA_age"), log(1 / 64))
+  rhs <- deparse1(fit$fits$joint$.args$formula)
+  expect_match(rhs, "f(gP_age, wgP_age, model = \"iid\", n = 4, hyper = .bm_hyper$adjP)",
+               fixed = TRUE)
+  expect_match(rhs, "f(gA_age, wgA_age, model = \"iid\", n = 4, hyper = .bm_hyper$adjA)",
+               fixed = TRUE)
+  expect_match(rhs, "hyper = .bm_hyper$adjA)", fixed = TRUE)
+  expect_false(grepl("$adj)", rhs, fixed = TRUE))
+})
+
 test_that("a prior on the prevalence intercept keeps a quasi-separated feature finite", {
   skip_if_not_installed("INLA")
   # taxon4 is absent only in the sample with an extreme covariate value

@@ -169,7 +169,9 @@ Priors are set with `bm_prior()`:
 | Common effects μ, prevalence | Normal(0, 2.5²) on the log-odds scale |
 | Common effects μ, abundance | Normal(0, 10²) on the log<sub>2</sub> scale |
 | Prevalence deviation per feature *u*<sup>P</sup> | Normal(0, 2.5²), fixed (set with `bm_prior(fixed_sd_prevalence = )`) |
-| Unpooled per-feature effects (adjustment in types `"0"`–`"I"`, *e* in `"0"`–`"II"` and `"V"`) | Normal(0, 2.5²), fixed (set with `bm_prior(adjustment_sd = )`) |
+| Unpooled per-feature effects, prevalence (adjustment in types `"0"`–`"I"`) | Normal(0, 2.5²) on the log-odds scale, fixed (set with `bm_prior(adjustment_sd_prevalence = )`) |
+| Unpooled per-feature effects, abundance (adjustment in types `"0"`–`"I"`, *e* in `"0"`–`"II"` and `"V"`) | Normal(0, 2.5²) on the log<sub>2</sub> scale, fixed (set with `bm_prior(adjustment_sd_abundance = )`; `adjustment_sd` sets both) |
+| Prevalence intercept per feature | Normal(0, 5²) (set with `bm_prior(intercept_sd_prevalence = )`) |
 | SDs of pooled effects and of random effects | PC prior, P(σ > 1) = 0.01 (set with `bm_prior(random = )`) |
 | Prevalence–abundance link λ | Normal(0, 1) |
 | Residual variances | Inv-χ²(d0, s0²), estimated from all features (or fixed with `bm_prior(residual = )`) |

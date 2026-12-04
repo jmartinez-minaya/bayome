@@ -10,12 +10,14 @@
 #                                                                (present only)
 # with
 #   u_jk^P ~ N(0, fixed_sd_prevalence^2)   never pooled
-#   e_jk                                   fixed N(0, adjustment_sd^2) prior, or
+#   e_jk                                   fixed N(0, adjustment_sd_abundance^2)
+#                                          prior, or
 #                                          pooled: N(0, 1 / tau_k), PC prior
 #                                          on tau_k (`random` of bm_prior())
 #   lambda_k                               0, or estimated with a N(0, 1)
 #                                          prior (INLA `copy` of u_jk^P)
-#   g_jl                                   fixed N(0, adjustment_sd^2) prior, or
+#   g_jl                                   fixed N(0, adjustment_sd_<part>^2)
+#                                          prior, or
 #                                          pooled, in each part separately:
 #                                          m_l + h_jl, h_jl ~ N(0, 1 / tau_l)
 #   sigma2_j                               "vb" updates: each feature's own
@@ -111,7 +113,12 @@
   hyper$between <- prior$hyper$random
   hyper$prev <- list(prec = list(initial = log(prior$fixed$prevalence), fixed = TRUE))
   hyper$beta <- list(beta = list(prior = "normal", param = c(0, 1)))
-  hyper$adj <- list(prec = list(initial = log(prior$fixed$adjustment), fixed = TRUE))
+  # Unpooled per-feature effects: one fixed prior per part (log-odds and log2
+  # scales differ).
+  hyper$adjP <- list(prec = list(initial = log(prior$fixed$adjustment_prevalence),
+                                 fixed = TRUE))
+  hyper$adjA <- list(prec = list(initial = log(prior$fixed$adjustment_abundance),
+                                 fixed = TRUE))
   # Intercepts: one per feature and part (iid with a fixed precision), and no
   # common intercept, which would not be identified next to them. Abundance
   # intercepts are free (very small precision, `strata_log_prec`);
@@ -134,12 +141,11 @@
       stack[[paste0("wgP_", s)]] <- x * isP
       stack[[paste0("gA_", s)]] <- rows$j
       stack[[paste0("wgA_", s)]] <- x * isA
-      h <- if (pool_adj) "between" else "adj"
       rhs <- c(rhs,
                sprintf("f(gP_%s, wgP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$%s)",
-                       s, s, J, h),
+                       s, s, J, if (pool_adj) "between" else "adjP"),
                sprintf("f(gA_%s, wgA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$%s)",
-                       s, s, J, h))
+                       s, s, J, if (pool_adj) "between" else "adjA"))
       if (pool_adj) {
         stack[[paste0("mgP_", s)]] <- x * isP
         stack[[paste0("mgA_", s)]] <- x * isA
@@ -161,7 +167,7 @@
              sprintf("f(dP_%s, wdP_%s, model = \"iid\", n = %d, hyper = .bm_hyper$prev)",
                      s, s, J),
              sprintf("f(eA_%s, weA_%s, model = \"iid\", n = %d, hyper = .bm_hyper$%s)",
-                     s, s, J, if (pool_exp) "between" else "adj"))
+                     s, s, J, if (pool_exp) "between" else "adjA"))
     if (estimate_link) {
       # lambda_k * u_jk^P in the abundance part: INLA copy of the prevalence
       # effect. Without it lambda_k = 0 and the two parts are fitted together

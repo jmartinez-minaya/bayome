@@ -100,7 +100,8 @@ across features to the previous one:
 \itemize{
 \item \code{"0"}: nothing shared, as one model per feature (MaAsLin3's model,
 fitted the Bayesian way). Exposure deviations and adjustment effects
-get a fixed \code{N(0, adjustment_sd^2)} prior, \code{lambda = 0}, and each
+get fixed normal priors (\code{adjustment_sd_prevalence} and
+\code{adjustment_sd_abundance} in \code{\link[=bm_prior]{bm_prior()}}), \code{lambda = 0}, and each
 feature its own residual variance. The t correction then uses \code{n_j - p}
 degrees of freedom (\code{p}: columns of the design), so the abundance part
 needs at least \code{p + 3} non-zero samples.
