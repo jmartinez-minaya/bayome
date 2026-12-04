@@ -136,18 +136,35 @@ test_that("parts that cannot be fitted get a reason", {
   s <- sim_hurdle(J = 4)
   s$counts[, 2] <- 10 + seq_len(nrow(s$counts))  # present everywhere
   s$counts[-(1:2), 3] <- 0                        # two non-zero samples
+  s$counts[1:2, 4] <- 0                           # two absences
+  s$counts[-(1:2), 4] <- 50
   set.seed(1)
   fit <- bayome(s$counts, s$meta, formula = ~ diagnosis,
                 verbosity = "quiet")
   r <- fit$results
-  expect_match(r$error[r$feature == "taxon2" & r$model == "prevalence"],
-               "present in all samples")
-  expect_true(is.na(r$error[r$feature == "taxon2" & r$model == "abundance"]))
-  expect_match(r$error[r$feature == "taxon3" & r$model == "abundance"], "Too few")
-  expect_true(is.na(r$error[r$feature == "taxon3" & r$model == "prevalence"]))
+  err <- function(f, part) r$error[r$feature == f & r$model == part]
+  expect_match(err("taxon2", "prevalence"), "present in all samples")
+  expect_true(is.na(err("taxon2", "abundance")))
+  # two presences: no abundance part (min_nonzero_abundance) and no
+  # prevalence part (min_prevalence_events)
+  expect_match(err("taxon3", "abundance"), "Too few")
+  expect_match(err("taxon3", "prevalence"), "Fewer than 3 presences or absences \\(2 and")
+  # two absences: abundance only
+  expect_match(err("taxon4", "prevalence"), "Fewer than 3 presences or absences")
+  expect_true(is.na(err("taxon4", "abundance")))
+
+  # min_prevalence_events = 1 fits every feature with presences and absences
+  f2 <- bayome(s$counts, s$meta, formula = ~ diagnosis, min_prevalence_events = 1,
+               verbosity = "quiet")
+  r2 <- f2$results
+  expect_true(all(is.na(r2$error[r2$model == "prevalence" & r2$feature %in%
+                                   c("taxon3", "taxon4")])))
+  expect_identical(f2$settings$min_prevalence_events, 1)
 
   expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, min_nonzero_abundance = 2,
                       verbosity = "quiet"), "min_nonzero_abundance")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, min_prevalence_events = 0,
+                      verbosity = "quiet"), "min_prevalence_events")
 
   # with fewer than two features left, nothing is fitted and every row says why
   f1 <- bayome(s$counts[, 1, drop = FALSE], s$meta, formula = ~ diagnosis,
@@ -216,6 +233,36 @@ test_that("moment estimator recovers a common variance prior", {
   expect_gt(m$d0, 15)
   expect_lt(m$d0, 60)
   expect_identical(.bm_moderate_variances(rep(1, 50), rep(10, 50))$d0, Inf)
+})
+
+test_that("the prevalence intercept has its own prior, separate from strata", {
+  h <- bm_prior()$hyper
+  expect_equal(h$intercept_prevalence$prec$initial, -2 * log(5))
+  expect_true(h$intercept_prevalence$prec$fixed)
+  expect_equal(h$strata$prec$initial, -10)
+  p <- bm_prior(intercept_sd_prevalence = 2, strata_log_prec = -8)$hyper
+  expect_equal(p$intercept_prevalence$prec$initial, -2 * log(2))
+  expect_equal(p$strata$prec$initial, -8)
+  # Inf: the free intercept of earlier versions
+  expect_equal(bm_prior(intercept_sd_prevalence = Inf)$hyper$intercept_prevalence$prec$initial,
+               -10)
+  expect_error(bm_prior(intercept_sd_prevalence = 0), "intercept_sd_prevalence")
+  expect_error(bm_prior(intercept_sd_prevalence = c(1, 2)), "intercept_sd_prevalence")
+})
+
+test_that("a prior on the prevalence intercept keeps a quasi-separated feature finite", {
+  skip_if_not_installed("INLA")
+  # taxon4 is absent only in the sample with an extreme covariate value
+  s <- sim_hurdle(J = 4, n = 60)
+  s$meta$depth <- c(-6, rnorm(59))
+  s$counts[, 4] <- c(0, round(exp(4 + rnorm(59, 0, 0.4))))
+  fit <- bayome(s$counts, s$meta, formula = ~ diagnosis + depth,
+                min_prevalence_events = 1, verbosity = "quiet")
+  r <- fit$results
+  hit <- r[r$feature == "taxon4" & r$model == "prevalence", ]
+  expect_true(all(is.na(hit$error)))
+  expect_true(all(is.finite(hit$coef) & is.finite(hit$stderr)))
+  expect_true(all(abs(hit$coef) < 15))
 })
 
 test_that("bm_prior(residual = ) fixes the residual variance prior", {

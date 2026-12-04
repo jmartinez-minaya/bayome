@@ -40,8 +40,15 @@
 #'   pooled effects and, in types `"IV"` and `"V"`, its prevalence effect, and
 #'   their intervals are correspondingly wide. Model type `"0"` shares
 #'   nothing, so it needs at least `p + 3` non-zero samples (`p`: columns of
-#'   the design; `p + 1` with `residual_t = FALSE`). The prevalence part only
-#'   needs both presences and absences.
+#'   the design; `p + 1` with `residual_t = FALSE`).
+#' @param min_prevalence_events Minimum number of presences, and of absences,
+#'   for a feature to get a prevalence part (default 3). With fewer, the
+#'   logistic regression is (quasi-)separated: its effects say little beyond
+#'   the prior, and the poorly identified prevalence effect would also enter
+#'   the abundance part through the link `lambda`. Such features keep their
+#'   abundance part (without the link) and get an `error` in the prevalence
+#'   rows, as features present in every sample. `1` fits every feature with
+#'   at least one presence and one absence, as earlier versions.
 #' @param max_significance Threshold on `qval_individual` / `qval_joint` for
 #'   `significant_results.tsv`.
 #' @param normalization,transform Pre-processing, as in `maaslin3()`.
@@ -209,6 +216,7 @@ bayome <- function(input_data,
                    zero_threshold = 0,
                    min_variance = 0,
                    min_nonzero_abundance = 3,
+                   min_prevalence_events = 3,
                    max_significance = 0.1,
                    normalization = c("TSS", "CLR", "NONE"),
                    transform = c("LOG", "PLOG", "NONE"),
@@ -248,6 +256,10 @@ bayome <- function(input_data,
   if (!is.numeric(min_nonzero_abundance) || length(min_nonzero_abundance) != 1 ||
       is.na(min_nonzero_abundance) || min_nonzero_abundance < 3) {
     stop("`min_nonzero_abundance` must be a number of at least 3.", call. = FALSE)
+  }
+  if (!is.numeric(min_prevalence_events) || length(min_prevalence_events) != 1 ||
+      is.na(min_prevalence_events) || min_prevalence_events < 1) {
+    stop("`min_prevalence_events` must be a number of at least 1.", call. = FALSE)
   }
   if (!inherits(prior, "bm_prior")) {
     stop("`prior` must be created with bm_prior().", call. = FALSE)
@@ -324,11 +336,20 @@ bayome <- function(input_data,
   } else {
     min_nonzero_abundance
   }
+  # The prevalence part needs `min_prevalence_events` presences and as many
+  # absences: with fewer, the logistic regression is (quasi-)separated and
+  # its effects are only the prior. Such features keep their abundance part,
+  # without the lambda link.
   skip_reason <- function(y, part) {
     n_nz <- sum(!is.na(y))
     if (part == "prevalence") {
       if (n_nz == 0) return("Feature absent in all samples")
       if (n_nz == length(y)) return("Feature present in all samples: prevalence model not fitted")
+      if (min(n_nz, length(y) - n_nz) < min_prevalence_events) {
+        return(sprintf(paste("Fewer than %d presences or absences (%d and %d):",
+                             "prevalence model not fitted"),
+                       min_prevalence_events, n_nz, length(y) - n_nz))
+      }
     } else if (n_nz < min_nz) {
       return("Too few non-zero samples for the abundance model")
     }
@@ -421,6 +442,7 @@ bayome <- function(input_data,
         min_abundance = min_abundance, min_prevalence = min_prevalence,
         max_prevalence = max_prevalence, zero_threshold = zero_threshold,
         min_variance = min_variance, min_nonzero_abundance = min_nonzero_abundance,
+        min_prevalence_events = min_prevalence_events,
         max_significance = max_significance,
         normalization = normalization, transform = transform,
         standardize = standardize, prior = prior, model_type = model_type,

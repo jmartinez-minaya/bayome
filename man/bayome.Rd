@@ -21,6 +21,7 @@ bayome(
   zero_threshold = 0,
   min_variance = 0,
   min_nonzero_abundance = 3,
+  min_prevalence_events = 3,
   max_significance = 0.1,
   normalization = c("TSS", "CLR", "NONE"),
   transform = c("LOG", "PLOG", "NONE"),
@@ -70,8 +71,16 @@ is still fitted: its abundance effects borrow from the priors, the
 pooled effects and, in types \code{"IV"} and \code{"V"}, its prevalence effect, and
 their intervals are correspondingly wide. Model type \code{"0"} shares
 nothing, so it needs at least \code{p + 3} non-zero samples (\code{p}: columns of
-the design; \code{p + 1} with \code{residual_t = FALSE}). The prevalence part only
-needs both presences and absences.}
+the design; \code{p + 1} with \code{residual_t = FALSE}).}
+
+\item{min_prevalence_events}{Minimum number of presences, and of absences,
+for a feature to get a prevalence part (default 3). With fewer, the
+logistic regression is (quasi-)separated: its effects say little beyond
+the prior, and the poorly identified prevalence effect would also enter
+the abundance part through the link \code{lambda}. Such features keep their
+abundance part (without the link) and get an \code{error} in the prevalence
+rows, as features present in every sample. \code{1} fits every feature with
+at least one presence and one absence, as earlier versions.}
 
 \item{max_significance}{Threshold on \code{qval_individual} / \code{qval_joint} for
 \code{significant_results.tsv}.}

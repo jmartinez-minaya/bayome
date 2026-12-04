@@ -112,11 +112,15 @@
   hyper$prev <- list(prec = list(initial = log(prior$fixed$prevalence), fixed = TRUE))
   hyper$beta <- list(beta = list(prior = "normal", param = c(0, 1)))
   hyper$adj <- list(prec = list(initial = log(prior$fixed$adjustment), fixed = TRUE))
-  # Intercepts: one free intercept per feature and part (iid with a fixed,
-  # very small precision), and no common intercept, which would not be
-  # identified next to them.
+  # Intercepts: one per feature and part (iid with a fixed precision), and no
+  # common intercept, which would not be identified next to them. Abundance
+  # intercepts are free (very small precision, `strata_log_prec`);
+  # prevalence intercepts get a weakly informative N(0,
+  # intercept_sd_prevalence^2) prior, which keeps quasi-separated features
+  # finite.
   rhs <- c("-1",
-           sprintf("f(itP, witP, model = \"iid\", n = %d, hyper = .bm_hyper$strata)", J),
+           sprintf(paste("f(itP, witP, model = \"iid\", n = %d,",
+                         "hyper = .bm_hyper$intercept_prevalence)"), J),
            sprintf("f(itA, witA, model = \"iid\", n = %d, hyper = .bm_hyper$strata)", J))
   prec <- list()
   link_on <- ok_prev[rows$j]

@@ -11,9 +11,27 @@
 #' @param ordered PC prior for the standard deviation of the `rw1` effect
 #'   that [bm_inla_formula()] uses for `ordered()` variables, as
 #'   `c(u, alpha)`.
-#' @param strata_log_prec Fixed log-precision for `strata()` effects. A very
-#'   small precision (large variance) makes each stratum act as its own free
-#'   intercept, which mimics conditioning on the strata.
+#' @param strata_log_prec Fixed log-precision for `strata()` effects and for
+#'   the abundance intercept of each feature. A very small precision (large
+#'   variance) makes each stratum, or each feature, its own free intercept,
+#'   which mimics conditioning on the strata. The abundance intercepts must
+#'   stay free: on the log2 scale of relative abundances they lie far from 0
+#'   (often between -15 and -3).
+#' @param intercept_sd_prevalence Prior standard deviation, on the log-odds
+#'   scale, of the prevalence intercept of each feature, `N(0,
+#'   intercept_sd_prevalence^2)`. The default, 5, is weakly informative, in
+#'   the spirit of Gelman et al. (2008): it covers prevalences from about
+#'   0.00005 to 0.99995 within two sds and barely affects features with both
+#'   presences and absences. It keeps the intercept finite when a feature
+#'   with almost no absences (or presences) is quasi-separated, for example
+#'   when its few zeros fall in a sample with an extreme covariate value
+#'   (such as a failed library with very low sequencing depth): with a flat
+#'   intercept prior the posterior is then far from Gaussian and INLA's
+#'   approximation fails. With standardised covariates the intercept is the
+#'   log-odds of presence at the mean of the covariates; with
+#'   `standardize = FALSE` it is the log-odds at covariates equal to 0,
+#'   which can be far from 0, so a larger value may be needed. `Inf` gives
+#'   the free intercept of earlier versions (`strata_log_prec`).
 #' @param fixed_sd_prevalence Prior standard deviation, on the log-odds
 #'   scale, of the common effects in the prevalence part and of each
 #'   feature's prevalence deviation from them (`u^P`, never pooled). The
@@ -53,9 +71,9 @@
 #' @author Joaquín Martínez-Minaya
 #' @export
 bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
-                     strata_log_prec = -10, fixed_sd_prevalence = 2.5,
-                     fixed_sd_abundance = 10, adjustment_sd = 2.5,
-                     residual = NULL) {
+                     strata_log_prec = -10, intercept_sd_prevalence = 5,
+                     fixed_sd_prevalence = 2.5, fixed_sd_abundance = 10,
+                     adjustment_sd = 2.5, residual = NULL) {
   check_pc <- function(p, name) {
     if (!is.numeric(p) || length(p) != 2 || p[1] <= 0 || p[2] <= 0 || p[2] >= 1) {
       stop(sprintf("`%s` must be c(u, alpha) with u > 0 and 0 < alpha < 1.", name),
@@ -72,6 +90,16 @@ bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
     stop("Fixed-effect prior standard deviations must be positive numbers.",
          call. = FALSE)
   }
+  if (!is.numeric(intercept_sd_prevalence) || length(intercept_sd_prevalence) != 1 ||
+      is.na(intercept_sd_prevalence) || intercept_sd_prevalence <= 0) {
+    stop("`intercept_sd_prevalence` must be a positive number (Inf for a free intercept).",
+         call. = FALSE)
+  }
+  intercept_log_prec <- if (is.finite(intercept_sd_prevalence)) {
+    -2 * log(intercept_sd_prevalence)
+  } else {
+    strata_log_prec
+  }
   if (!is.null(residual)) {
     if (!is.numeric(residual) || length(residual) != 2 ||
         any(!is.finite(residual)) || any(residual <= 0)) {
@@ -86,7 +114,9 @@ bm_prior <- function(random = c(1, 0.01), ordered = c(1, 0.01),
       hyper = list(
         random = list(prec = list(prior = "pc.prec", param = random)),
         ordered = list(prec = list(prior = "pc.prec", param = ordered)),
-        strata = list(prec = list(initial = strata_log_prec, fixed = TRUE))
+        strata = list(prec = list(initial = strata_log_prec, fixed = TRUE)),
+        intercept_prevalence = list(prec = list(initial = intercept_log_prec,
+                                                fixed = TRUE))
       ),
       fixed = list(prevalence = 1 / fixed_sd_prevalence^2,
                    abundance = 1 / fixed_sd_abundance^2,

@@ -298,7 +298,11 @@ Bayesian settings:
   [Model types](#model-types).
 - `exposure`: the variable(s) of interest (default: the first variable of the
   formula); the other covariates are adjustment covariates.
-- `prior`: priors, from `bm_prior()`.
+- `prior`: priors, from `bm_prior()`, including `intercept_sd_prevalence`
+  (default 5), the prior sd of the prevalence intercepts.
+- `min_nonzero_abundance` (default 3) and `min_prevalence_events` (default
+  3): non-zero samples needed for the abundance part, and presences and
+  absences needed for the prevalence part.
 - `residual_t`: Student-t correction for the uncertainty of the residual
   variances (default `TRUE`).
 - `int_strategy`: how INLA integrates over the hyperparameters (`"auto"`

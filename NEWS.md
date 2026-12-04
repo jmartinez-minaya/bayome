@@ -24,6 +24,20 @@
   borrow from the priors, the pooled effects and, with the link, their
   prevalence effect. Model type `"0"` still needs `p + 3` non-zero samples.
 
+* The prevalence intercept of each feature gets its own weakly informative
+  prior, `N(0, 5^2)` (`bm_prior(intercept_sd_prevalence = )`), instead of
+  the almost flat prior of `strata()` effects (`strata_log_prec`, still used
+  for the abundance intercepts). A feature with almost no absences whose
+  few zeros fall in a sample with an extreme covariate value (such as a
+  failed library with very low depth) is quasi-separated: with a flat
+  intercept its posterior was far from Gaussian and INLA's fit failed.
+  `intercept_sd_prevalence = Inf` restores the free intercept.
+* The prevalence part needs at least `min_prevalence_events` (default 3)
+  presences and as many absences. Features with fewer keep their abundance
+  part, without the link, and get an `error` in the prevalence rows. Before,
+  one presence and one absence were enough; `min_prevalence_events = 1`
+  restores that.
+
 ## Model comparison
 
 * `bm_criteria()` computes DIC, WAIC and LCPO (leave-one-out, from the CPO)
