@@ -37,6 +37,7 @@ bayome(
   subtract_median = FALSE,
   save_models = FALSE,
   cores = 1,
+  inla_args = list(),
   verbosity = "FINEST",
   ...
 )
@@ -166,9 +167,26 @@ interval describe \code{coef - reference} instead of the raw coefficient.}
 
 \item{cores}{Number of threads used by INLA.}
 
-\item{verbosity}{\code{"FINEST"}, \code{"DEBUG"} or \code{"INFO"} print progress (each
-\code{"vb"} iteration with its time, the final fit and the posterior
-summaries); any other value, such as \code{"WARN"}, is quiet.}
+\item{inla_args}{A named list of extra arguments for \code{\link[INLA:inla]{INLA::inla()}}, used
+in every INLA fit (the \code{"vb"} fits and the final fit). For example,
+\code{list(verbose = TRUE)} prints INLA's own output, and
+\code{list(control.inla = list(strategy = "laplace"))} changes INLA's
+approximation. The lists \code{control.compute} and \code{control.inla} are merged
+with bayome's own settings. Arguments that bayome sets itself cannot be
+given here: the model (\code{formula}, \code{data}, \code{family}, \code{Ntrials}, \code{scale},
+\code{E}, \code{offset}, \code{weights}, \code{strata}, \code{control.family},
+\code{control.predictor}, \code{control.mode}, ...), the priors (\code{control.fixed};
+use \code{\link[=bm_prior]{bm_prior()}}), the threads (\code{num.threads}; use \code{cores}), the
+integration strategy (\code{control.inla$int.strategy}; use \code{int_strategy})
+and \code{control.compute$config}, which the posterior summaries need.}
+
+\item{verbosity}{How much progress to print, with MaAsLin3's levels:
+\code{"FINEST"} or \code{"DEBUG"} print every step, including each \code{"vb"}
+iteration with its time; \code{"INFO"} prints the main steps only (filtering,
+the model, the number of \code{"vb"} iterations, the final fit and \code{lambda});
+\code{"WARN"}, \code{"ERROR"} or \code{"quiet"} print nothing. Case is ignored.
+Warnings and errors are always shown. INLA's own output is controlled
+by \code{inla_args = list(verbose = TRUE)}.}
 
 \item{...}{Other \code{maaslin3()} arguments. They are accepted for
 compatibility but not used; a warning lists them.}

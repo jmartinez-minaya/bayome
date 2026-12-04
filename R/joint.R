@@ -192,20 +192,21 @@
   # One INLA fit, with the summaries of the linear predictor (used by the
   # "vb" updates and by bm_criteria()). `theta`: hyperparameter mode of the
   # previous fit, used as a warm start.
+  # `control$inla_args`: the user's extra arguments for INLA::inla().
   run <- function(prec_j, config = FALSE, strategy = control$int_strategy,
                   theta = NULL) {
     stack$.bm_scale <- c(rep(1, NP), prec_j[abun$j])
-    INLA::inla(formula, data = stack, family = c("binomial", "gaussian"),
-               Ntrials = .bm_ntrials, scale = .bm_scale,
-               control.family = ctrl_family,
-               control.fixed = list(mean = 0, prec = prec),
-               control.predictor = list(compute = TRUE),
-               control.compute = list(config = config, return.marginals = FALSE,
-                                      return.marginals.predictor = FALSE),
-               control.inla = list(int.strategy = strategy),
-               control.mode = if (is.null(theta)) list() else
-                 list(theta = theta, restart = TRUE),
-               num.threads = control$num.threads, verbose = FALSE)
+    args <- list(formula = formula, data = stack, family = c("binomial", "gaussian"),
+                 control.family = ctrl_family,
+                 control.fixed = list(mean = 0, prec = prec),
+                 control.predictor = list(compute = TRUE),
+                 control.compute = list(config = config, return.marginals = FALSE,
+                                        return.marginals.predictor = FALSE),
+                 control.inla = list(int.strategy = strategy),
+                 control.mode = if (is.null(theta)) list() else
+                   list(theta = theta, restart = TRUE),
+                 num.threads = control$num.threads, verbose = FALSE)
+    .bm_call_inla(.bm_merge_inla_args(args, control$inla_args))
   }
 
   # Residual variances: "vb". Every fit uses the hyperparameter mode only
@@ -227,6 +228,7 @@
   changes <- numeric()
   last_step <- NULL
   say <- control$say
+  say_detail <- control$say_detail
   t_start <- Sys.time()
   n_hyper <- (pool_exp + estimate_link) * sum(is_exp) + 2 * pool_adj * sum(!is_exp) +
     2 * sum(ft$hyper != "strata")
@@ -278,20 +280,24 @@
     }
     last_step <- step
     prec_j <- new
-    say(sprintf("  vb iteration %d: largest change in the residual variances %.1f%% (%.0f s)",
-                vb_iter, 100 * change, seconds[vb_iter]))
+    say_detail(sprintf(
+      "  vb iteration %d: largest change in the residual variances %.1f%% (%.0f s)",
+      vb_iter, 100 * change, seconds[vb_iter]))
     if (change < control$vb_tol || vb_iter >= control$vb_max_iter) break
   }
   if (change >= control$vb_tol) {
     say(sprintf("  vb stopped after %d iterations without reaching the tolerance.",
                 vb_iter))
+  } else {
+    say(sprintf("  Residual variances converged after %d vb iterations (%.0f s).",
+                vb_iter, sum(seconds)))
   }
   if (reuse && change < control$vb_tol) {
     # The last vb fit is the final fit, with the variances it used.
     prec_j <- prec_fit
     seconds <- c(seconds, final = 0)
-    say(paste("  Variances converged: the last vb fit is the final fit.",
-              "Computing the posterior summaries..."))
+    say_detail(paste("  The last vb fit is the final fit.",
+                     "Computing the posterior summaries..."))
   } else {
     say(sprintf("  Final fit (int_strategy = \"%s\")...", final_strategy))
     t0 <- Sys.time()

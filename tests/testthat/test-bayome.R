@@ -42,6 +42,63 @@ test_that("arguments are checked", {
                       verbosity = "quiet"), "residual_t")
   expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, prior = list(),
                       verbosity = "quiet"), "bm_prior")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, verbosity = "loud"),
+               "verbosity")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis,
+                      inla_args = list(num.threads = 4), verbosity = "quiet"), "cores")
+})
+
+test_that("verbosity follows MaAsLin3's levels, ignoring case", {
+  expect_identical(.bm_check_verbosity("info"), "INFO")
+  expect_identical(.bm_check_verbosity("quiet"), "QUIET")
+  expect_error(.bm_check_verbosity("verbose"), "verbosity")
+  expect_error(.bm_check_verbosity(c("INFO", "DEBUG")), "verbosity")
+})
+
+test_that("inla_args is checked and merged with bayome's INLA settings", {
+  allowed <- c("verbose", "control.inla", "control.compute", "num.threads",
+               "control.fixed", "safe")
+  expect_null(.bm_check_inla_args(list(), allowed))
+  expect_null(.bm_check_inla_args(list(verbose = TRUE, safe = FALSE), allowed))
+  expect_error(.bm_check_inla_args(TRUE, allowed), "named list")
+  expect_error(.bm_check_inla_args(list(TRUE), allowed), "names")
+  expect_error(.bm_check_inla_args(list(verbos = TRUE), allowed), "does not know: verbos")
+  expect_error(.bm_check_inla_args(list(control.fixed = list()), allowed), "bm_prior")
+  expect_error(.bm_check_inla_args(list(control.inla = "laplace"), allowed), "a list")
+  expect_error(.bm_check_inla_args(list(control.inla = list(int.strategy = "ccd")),
+                                   allowed), "int_strategy")
+  expect_error(.bm_check_inla_args(list(control.compute = list(config = FALSE)),
+                                   allowed), "config")
+
+  args <- list(control.compute = list(config = TRUE, return.marginals = FALSE),
+               control.inla = list(int.strategy = "eb"), verbose = FALSE)
+  m <- .bm_merge_inla_args(args, list(verbose = TRUE, safe = FALSE,
+                                      control.inla = list(strategy = "laplace"),
+                                      control.compute = list(return.marginals = TRUE)))
+  expect_true(m$verbose)
+  expect_false(m$safe)
+  expect_identical(m$control.inla, list(int.strategy = "eb", strategy = "laplace"))
+  expect_identical(m$control.compute, list(config = TRUE, return.marginals = TRUE))
+  expect_identical(.bm_merge_inla_args(args, list()), args)
+})
+
+test_that("inla_args reaches INLA and verbosity = \"INFO\" hides the vb iterations", {
+  skip_if_not_installed("INLA")
+  s <- sim_hurdle(J = 4)
+  msgs <- character()
+  fit <- withCallingHandlers(
+    bayome(s$counts, s$meta, formula = ~ diagnosis, save_models = TRUE,
+           inla_args = list(control.inla = list(strategy = "gaussian")),
+           verbosity = "INFO"),
+    message = function(m) {
+      msgs <<- c(msgs, conditionMessage(m))
+      invokeRestart("muffleMessage")
+    })
+  expect_identical(fit$fits$joint$.args$control.inla$strategy, "gaussian")
+  expect_identical(fit$fits$joint$.args$control.inla$int.strategy, "eb")
+  expect_true(any(grepl("converged after", msgs)))
+  expect_false(any(grepl("vb iteration [0-9]", msgs)))
+  expect_identical(fit$settings$verbosity, "INFO")
 })
 
 test_that("the default model fits both parts and recovers a prevalence effect", {

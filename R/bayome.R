@@ -123,9 +123,25 @@
 #'   interval describe `coef - reference` instead of the raw coefficient.
 #' @param save_models Keep the INLA fit in the result (`fits$joint`).
 #' @param cores Number of threads used by INLA.
-#' @param verbosity `"FINEST"`, `"DEBUG"` or `"INFO"` print progress (each
-#'   `"vb"` iteration with its time, the final fit and the posterior
-#'   summaries); any other value, such as `"WARN"`, is quiet.
+#' @param inla_args A named list of extra arguments for [INLA::inla()], used
+#'   in every INLA fit (the `"vb"` fits and the final fit). For example,
+#'   `list(verbose = TRUE)` prints INLA's own output, and
+#'   `list(control.inla = list(strategy = "laplace"))` changes INLA's
+#'   approximation. The lists `control.compute` and `control.inla` are merged
+#'   with bayome's own settings. Arguments that bayome sets itself cannot be
+#'   given here: the model (`formula`, `data`, `family`, `Ntrials`, `scale`,
+#'   `E`, `offset`, `weights`, `strata`, `control.family`,
+#'   `control.predictor`, `control.mode`, ...), the priors (`control.fixed`;
+#'   use [bm_prior()]), the threads (`num.threads`; use `cores`), the
+#'   integration strategy (`control.inla$int.strategy`; use `int_strategy`)
+#'   and `control.compute$config`, which the posterior summaries need.
+#' @param verbosity How much progress to print, with MaAsLin3's levels:
+#'   `"FINEST"` or `"DEBUG"` print every step, including each `"vb"`
+#'   iteration with its time; `"INFO"` prints the main steps only (filtering,
+#'   the model, the number of `"vb"` iterations, the final fit and `lambda`);
+#'   `"WARN"`, `"ERROR"` or `"quiet"` print nothing. Case is ignored.
+#'   Warnings and errors are always shown. INLA's own output is controlled
+#'   by `inla_args = list(verbose = TRUE)`.
 #' @param ... Other `maaslin3()` arguments. They are accepted for
 #'   compatibility but not used; a warning lists them.
 #'
@@ -209,6 +225,7 @@ bayome <- function(input_data,
                    subtract_median = FALSE,
                    save_models = FALSE,
                    cores = 1,
+                   inla_args = list(),
                    verbosity = "FINEST",
                    ...) {
   if (!requireNamespace("INLA", quietly = TRUE)) {
@@ -238,13 +255,19 @@ bayome <- function(input_data,
   if (is.null(input_metadata)) {
     stop("`input_metadata` is required.", call. = FALSE)
   }
+  .bm_check_inla_args(inla_args, names(formals(INLA::inla)))
+  verbosity <- .bm_check_verbosity(verbosity)
   extra <- list(...)
   if (length(extra)) {
     warning(sprintf("These arguments are not supported and were ignored: %s",
                     paste(names(extra), collapse = ", ")), call. = FALSE)
   }
+  # `say`: main steps ("INFO" and above); `say_detail`: every step.
   say <- function(...) {
     if (verbosity %in% c("FINEST", "DEBUG", "INFO")) message(...)
+  }
+  say_detail <- function(...) {
+    if (verbosity %in% c("FINEST", "DEBUG")) message(...)
   }
 
   if (is.null(formula)) {
@@ -341,7 +364,8 @@ bayome <- function(input_data,
     say(sprintf("Fitting the joint model for %d features (%d prevalence, %d abundance)...",
                 sum(ok_prev | ok_abun), sum(ok_prev), sum(ok_abun)))
     control <- list(num.threads = paste0(cores, ":1"), int_strategy = int_strategy,
-                    vb_tol = 0.01, vb_max_iter = 10, residual_t = residual_t, say = say)
+                    vb_tol = 0.01, vb_max_iter = 10, residual_t = residual_t,
+                    inla_args = inla_args, say = say, say_detail = say_detail)
     jf <- tryCatch(
       .bm_fit_joint(features, ok_prev, ok_abun, model, design, prior, model_type,
                     exposure_cols,
@@ -406,7 +430,7 @@ bayome <- function(input_data,
         median_comparison_abundance_threshold = median_comparison_abundance_threshold,
         median_comparison_prevalence_threshold = median_comparison_prevalence_threshold,
         subtract_median = subtract_median,
-        cores = cores, verbosity = verbosity
+        cores = cores, inla_args = inla_args, verbosity = verbosity
       )
     ),
     class = "bayome"
@@ -508,4 +532,15 @@ print.bayome <- function(x, ...) {
     metadata[[var]] <- stats::relevel(x, ref = lev)
   }
   metadata
+}
+
+# `verbosity`, in upper case: MaAsLin3's logging levels plus "QUIET".
+.bm_check_verbosity <- function(verbosity) {
+  levels <- c("FINEST", "DEBUG", "INFO", "WARN", "ERROR", "QUIET")
+  v <- if (is.character(verbosity) && length(verbosity) == 1) toupper(verbosity) else NA
+  if (is.na(v) || !v %in% levels) {
+    stop(sprintf("`verbosity` must be one of %s.",
+                 paste0("\"", levels, "\"", collapse = ", ")), call. = FALSE)
+  }
+  v
 }

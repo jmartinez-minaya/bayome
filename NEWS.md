@@ -37,6 +37,15 @@
 ## Interface
 
 * Arguments, formulas and output columns follow MaAsLin3.
+* `inla_args` passes extra arguments to every `INLA::inla()` call, for
+  example `list(verbose = TRUE)` for INLA's own output, or INLA's
+  approximation strategy in `control.inla`. Arguments that define the
+  model, the priors, the threads or the integration strategy stay with
+  bayome and give an error, as do names that `INLA::inla()` does not know.
+* `verbosity` levels now differ: `"FINEST"` and `"DEBUG"` print every step,
+  `"INFO"` only the main ones (without each `"vb"` iteration), and
+  `"WARN"`, `"ERROR"` or `"quiet"` nothing. Case is ignored, and other
+  values give an error instead of silently turning the messages off.
 * Plots: `bm_plot_summary()`, `bm_plot_effects()`, `bm_plot_link()`,
   `bm_plot_probability_map()` and `bm_plot_association()`.
   `bm_plot_summary()` ranks the top features on the coefficients of its
