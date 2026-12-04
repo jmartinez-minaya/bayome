@@ -37,5 +37,5 @@ Joaquín Martínez-Minaya
 bm_compose_formula(fixed_effects = c("diagnosis", "age"),
                    random_effects = "subject")
 #> ~diagnosis + age + (1 | subject)
-#> <environment: 0x5927f55182a8>
+#> <environment: 0x632ed9e4e310>
 ```
