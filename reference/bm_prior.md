@@ -12,6 +12,7 @@ bm_prior(
   random = c(1, 0.01),
   ordered = c(1, 0.01),
   strata_log_prec = -10,
+  intercept_sd_prevalence = 5,
   fixed_sd_prevalence = 2.5,
   fixed_sd_abundance = 10,
   adjustment_sd = 2.5,
@@ -37,9 +38,30 @@ bm_prior(
 
 - strata_log_prec:
 
-  Fixed log-precision for `strata()` effects. A very small precision
-  (large variance) makes each stratum act as its own free intercept,
-  which mimics conditioning on the strata.
+  Fixed log-precision for `strata()` effects and for the abundance
+  intercept of each feature. A very small precision (large variance)
+  makes each stratum, or each feature, its own free intercept, which
+  mimics conditioning on the strata. The abundance intercepts must stay
+  free: on the log2 scale of relative abundances they lie far from 0
+  (often between -15 and -3).
+
+- intercept_sd_prevalence:
+
+  Prior standard deviation, on the log-odds scale, of the prevalence
+  intercept of each feature, `N(0, intercept_sd_prevalence^2)`. The
+  default, 5, is weakly informative, in the spirit of Gelman et al.
+  (2008): it covers prevalences from about 0.00005 to 0.99995 within two
+  sds and barely affects features with both presences and absences. It
+  keeps the intercept finite when a feature with almost no absences (or
+  presences) is quasi-separated, for example when its few zeros fall in
+  a sample with an extreme covariate value (such as a failed library
+  with very low sequencing depth): with a flat intercept prior the
+  posterior is then far from Gaussian and INLA's approximation fails.
+  With standardised covariates the intercept is the log-odds of presence
+  at the mean of the covariates; with `standardize = FALSE` it is the
+  log-odds at covariates equal to 0, which can be far from 0, so a
+  larger value may be needed. `Inf` gives the free intercept of earlier
+  versions (`strata_log_prec`).
 
 - fixed_sd_prevalence:
 
@@ -127,6 +149,16 @@ bm_prior(random = c(0.5, 0.01))
 #> 
 #> 
 #> 
+#> $hyper$intercept_prevalence
+#> $hyper$intercept_prevalence$prec
+#> $hyper$intercept_prevalence$prec$initial
+#> [1] -3.218876
+#> 
+#> $hyper$intercept_prevalence$prec$fixed
+#> [1] TRUE
+#> 
+#> 
+#> 
 #> 
 #> $fixed
 #> $fixed$prevalence
@@ -172,6 +204,16 @@ bm_prior(residual = c(3, 1))
 #> [1] -10
 #> 
 #> $hyper$strata$prec$fixed
+#> [1] TRUE
+#> 
+#> 
+#> 
+#> $hyper$intercept_prevalence
+#> $hyper$intercept_prevalence$prec
+#> $hyper$intercept_prevalence$prec$initial
+#> [1] -3.218876
+#> 
+#> $hyper$intercept_prevalence$prec$fixed
 #> [1] TRUE
 #> 
 #> 

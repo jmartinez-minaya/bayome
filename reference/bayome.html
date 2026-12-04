@@ -66,6 +66,7 @@ function name. Bayesian settings are optional extras.</p>
 <span>  zero_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  min_variance <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  min_nonzero_abundance <span class="op">=</span> <span class="fl">3</span>,</span>
+<span>  min_prevalence_events <span class="op">=</span> <span class="fl">3</span>,</span>
 <span>  max_significance <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  normalization <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"TSS"</span>, <span class="st">"CLR"</span>, <span class="st">"NONE"</span><span class="op">)</span>,</span>
 <span>  transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"LOG"</span>, <span class="st">"PLOG"</span>, <span class="st">"NONE"</span><span class="op">)</span>,</span>
@@ -134,8 +135,18 @@ is still fitted: its abundance effects borrow from the priors, the
 pooled effects and, in types <code>"IV"</code> and <code>"V"</code>, its prevalence effect, and
 their intervals are correspondingly wide. Model type <code>"0"</code> shares
 nothing, so it needs at least <code>p + 3</code> non-zero samples (<code>p</code>: columns of
-the design; <code>p + 1</code> with <code>residual_t = FALSE</code>). The prevalence part only
-needs both presences and absences.</p></dd>
+the design; <code>p + 1</code> with <code>residual_t = FALSE</code>).</p></dd>
+
+
+<dt id="arg-min-prevalence-events">min_prevalence_events<a class="anchor" aria-label="anchor" href="#arg-min-prevalence-events"></a></dt>
+<dd><p>Minimum number of presences, and of absences,
+for a feature to get a prevalence part (default 3). With fewer, the
+logistic regression is (quasi-)separated: its effects say little beyond
+the prior, and the poorly identified prevalence effect would also enter
+the abundance part through the link <code>lambda</code>. Such features keep their
+abundance part (without the link) and get an <code>error</code> in the prevalence
+rows, as features present in every sample. <code>1</code> fits every feature with
+at least one presence and one absence, as earlier versions.</p></dd>
 
 
 <dt id="arg-max-significance">max_significance<a class="anchor" aria-label="anchor" href="#arg-max-significance"></a></dt>

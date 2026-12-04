@@ -53,6 +53,7 @@ P(sd &amp;gt; u) = alpha. Fixed effects get Gaussian priors with mean 0."><meta 
 <span>  random <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.01</span><span class="op">)</span>,</span>
 <span>  ordered <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">0.01</span><span class="op">)</span>,</span>
 <span>  strata_log_prec <span class="op">=</span> <span class="op">-</span><span class="fl">10</span>,</span>
+<span>  intercept_sd_prevalence <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  fixed_sd_prevalence <span class="op">=</span> <span class="fl">2.5</span>,</span>
 <span>  fixed_sd_abundance <span class="op">=</span> <span class="fl">10</span>,</span>
 <span>  adjustment_sd <span class="op">=</span> <span class="fl">2.5</span>,</span>
@@ -78,9 +79,29 @@ that <code><a href="bm_inla_formula.html">bm_inla_formula()</a></code> uses for 
 
 
 <dt id="arg-strata-log-prec">strata_log_prec<a class="anchor" aria-label="anchor" href="#arg-strata-log-prec"></a></dt>
-<dd><p>Fixed log-precision for <code>strata()</code> effects. A very
-small precision (large variance) makes each stratum act as its own free
-intercept, which mimics conditioning on the strata.</p></dd>
+<dd><p>Fixed log-precision for <code>strata()</code> effects and for
+the abundance intercept of each feature. A very small precision (large
+variance) makes each stratum, or each feature, its own free intercept,
+which mimics conditioning on the strata. The abundance intercepts must
+stay free: on the log2 scale of relative abundances they lie far from 0
+(often between -15 and -3).</p></dd>
+
+
+<dt id="arg-intercept-sd-prevalence">intercept_sd_prevalence<a class="anchor" aria-label="anchor" href="#arg-intercept-sd-prevalence"></a></dt>
+<dd><p>Prior standard deviation, on the log-odds
+scale, of the prevalence intercept of each feature, <code>N(0, intercept_sd_prevalence^2)</code>. The default, 5, is weakly informative, in
+the spirit of Gelman et al. (2008): it covers prevalences from about
+0.00005 to 0.99995 within two sds and barely affects features with both
+presences and absences. It keeps the intercept finite when a feature
+with almost no absences (or presences) is quasi-separated, for example
+when its few zeros fall in a sample with an extreme covariate value
+(such as a failed library with very low sequencing depth): with a flat
+intercept prior the posterior is then far from Gaussian and INLA's
+approximation fails. With standardised covariates the intercept is the
+log-odds of presence at the mean of the covariates; with
+<code>standardize = FALSE</code> it is the log-odds at covariates equal to 0,
+which can be far from 0, so a larger value may be needed. <code>Inf</code> gives
+the free intercept of earlier versions (<code>strata_log_prec</code>).</p></dd>
 
 
 <dt id="arg-fixed-sd-prevalence">fixed_sd_prevalence<a class="anchor" aria-label="anchor" href="#arg-fixed-sd-prevalence"></a></dt>
@@ -169,6 +190,16 @@ effects, <code>adjustment</code>) and <code>residual</code> (<code>NULL</code> o
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence$prec</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence$prec$initial</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -3.218876</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence$prec$fixed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $fixed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$prevalence</span>
@@ -214,6 +245,16 @@ effects, <code>adjustment</code>) and <code>residual</code> (<code>NULL</code> o
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] -10</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$strata$prec$fixed</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence$prec</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence$prec$initial</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] -3.218876</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $hyper$intercept_prevalence$prec$fixed</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] TRUE</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>

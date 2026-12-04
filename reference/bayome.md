@@ -24,6 +24,7 @@ bayome(
   zero_threshold = 0,
   min_variance = 0,
   min_nonzero_abundance = 3,
+  min_prevalence_events = 3,
   max_significance = 0.1,
   normalization = c("TSS", "CLR", "NONE"),
   transform = c("LOG", "PLOG", "NONE"),
@@ -93,8 +94,18 @@ bayome(
   types `"IV"` and `"V"`, its prevalence effect, and their intervals are
   correspondingly wide. Model type `"0"` shares nothing, so it needs at
   least `p + 3` non-zero samples (`p`: columns of the design; `p + 1`
-  with `residual_t = FALSE`). The prevalence part only needs both
-  presences and absences.
+  with `residual_t = FALSE`).
+
+- min_prevalence_events:
+
+  Minimum number of presences, and of absences, for a feature to get a
+  prevalence part (default 3). With fewer, the logistic regression is
+  (quasi-)separated: its effects say little beyond the prior, and the
+  poorly identified prevalence effect would also enter the abundance
+  part through the link `lambda`. Such features keep their abundance
+  part (without the link) and get an `error` in the prevalence rows, as
+  features present in every sample. `1` fits every feature with at least
+  one presence and one absence, as earlier versions.
 
 - max_significance:
 

@@ -469,7 +469,9 @@
 <li>
 <code>exposure</code>: the variable(s) of interest (default: the first variable of the formula); the other covariates are adjustment covariates.</li>
 <li>
-<code>prior</code>: priors, from <code><a href="reference/bm_prior.html">bm_prior()</a></code>.</li>
+<code>prior</code>: priors, from <code><a href="reference/bm_prior.html">bm_prior()</a></code>, including <code>intercept_sd_prevalence</code> (default 5), the prior sd of the prevalence intercepts.</li>
+<li>
+<code>min_nonzero_abundance</code> (default 3) and <code>min_prevalence_events</code> (default 3): non-zero samples needed for the abundance part, and presences and absences needed for the prevalence part.</li>
 <li>
 <code>residual_t</code>: Student-t correction for the uncertainty of the residual variances (default <code>TRUE</code>).</li>
 <li>
