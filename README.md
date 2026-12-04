@@ -1,4 +1,4 @@
-# bayome
+# bayome <img src="man/figures/logo.png" align="right" height="139" alt="bayome logo" />
 
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/jmartinez-minaya/bayome/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/jmartinez-minaya/bayome/actions/workflows/R-CMD-check.yaml)
