@@ -18,9 +18,10 @@
 # the factor, and pairs such as (mu_k, u_jk) are often outside it.
 #
 # Compositional reference (median comparison). Each coefficient is compared
-# with the mean of the central features: the share `.bm_central_share` (at
-# least two) of features whose posterior means are closest to the median of
-# the posterior means.
+# with the mean of the central features: the share `central_share` (at
+# least two; `median_comparison_central_share` of bayome(), default 50%) of
+# features whose posterior means are closest to the median of the posterior
+# means.
 # The difference delta_j = beta_j - mean(central betas) is again a linear
 # combination, so its posterior is exact, including the covariance between
 # feature j and the reference (j may be one of the central features). Like
@@ -44,8 +45,8 @@
 # t with nu degrees of freedom; when the scaled part is negligible it is the
 # Gaussian. `df = Inf` (the default) leaves everything Gaussian.
 
-# Share of features averaged into the compositional reference.
-.bm_central_share <- 0.2
+# Default share of features averaged into the compositional reference.
+.bm_central_share <- 0.5
 
 # Gaussian approximation(s) of the latent field of an INLA fit run with
 # config = TRUE.
@@ -216,8 +217,9 @@
 # the header; `null_hypothesis` is the posterior mean of the reference. With
 # a `threshold` t > 0 an effect only counts beyond t from the reference.
 # `df` and `W_scaled`: t correction of the "vb" residual variances.
+# `central_share`: share of features in the reference.
 .bm_coef_results <- function(g, W, compare, subtract_median, threshold = 0, df = Inf,
-                             W_scaled = NULL) {
+                             W_scaled = NULL, central_share = .bm_central_share) {
   st <- .bm_lincomb_summary(g, W, df, W_scaled)
   st$null_hypothesis <- 0
   attr(st, "W_delta") <- W
@@ -225,7 +227,7 @@
   if (!compare || m < 3) return(st)
   dist <- abs(rank(st$coef) - (m + 1) / 2)
   # at least two features, so that no difference is identically zero
-  central <- order(dist)[seq_len(max(2, round(.bm_central_share * m)))]
+  central <- order(dist)[seq_len(min(m, max(2, round(central_share * m))))]
   # W - (mean of the central columns) in every column, kept sparse
   avg <- Matrix::sparseMatrix(i = central, j = rep(1, length(central)),
                               x = 1 / length(central), dims = c(m, 1))

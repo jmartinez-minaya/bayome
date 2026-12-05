@@ -127,6 +127,14 @@
 #'   Minimum distance from the reference for an effect to count, on the
 #'   coefficient scale. With threshold `t`, `lfsr = min(P(delta <= t),
 #'   P(delta >= -t))` where `delta = coef - reference`.
+#' @param median_comparison_central_share Share of features averaged into the
+#'   reference of the median comparison (default 0.5): the reference is the
+#'   mean of the coefficients of the features whose posterior means are
+#'   closest to the median, at least two. Small shares approach the median
+#'   but give a noisier reference; `1` is the mean of all features. The
+#'   number of associations can depend strongly on this choice when the
+#'   coefficients are skewed across features, so it is worth checking a few
+#'   values (for example 0.2, 0.5 and 1); see Details.
 #' @param subtract_median If `TRUE`, `coef`, `stderr` and the credible
 #'   interval describe `coef - reference` instead of the raw coefficient.
 #' @param save_models Keep the INLA fit in the result (`fits$joint`).
@@ -178,8 +186,12 @@
 #' @details
 #' **Median comparison.** For each coefficient (for example `diagnosisCD`),
 #' each feature is compared with a robust reference, as MaAsLin3 does with
-#' the median across features: the mean of the central 20% of features
-#' (those whose posterior means are closest to the median). The difference
+#' the median across features: the mean of the central 50% of features
+#' (those whose posterior means are closest to the median;
+#' `median_comparison_central_share`). The reference stands for "no change
+#' relative to the other features" and the data do not fix it: when the
+#' coefficients are skewed across features, wider shares move it towards
+#' the mean and change which features differ from it. The difference
 #' `delta = beta - reference` is a linear combination of the latent field,
 #' so its posterior, including the uncertainty of the reference and its
 #' covariance with the feature, is computed exactly from INLA's Gaussian
@@ -231,6 +243,7 @@ bayome <- function(input_data,
                    median_comparison_prevalence = FALSE,
                    median_comparison_abundance_threshold = 0,
                    median_comparison_prevalence_threshold = 0,
+                   median_comparison_central_share = 0.5,
                    subtract_median = FALSE,
                    save_models = FALSE,
                    cores = 1,
@@ -257,6 +270,12 @@ bayome <- function(input_data,
   if (!is.numeric(min_nonzero_abundance) || length(min_nonzero_abundance) != 1 ||
       is.na(min_nonzero_abundance) || min_nonzero_abundance < 3) {
     stop("`min_nonzero_abundance` must be a number of at least 3.", call. = FALSE)
+  }
+  if (!is.numeric(median_comparison_central_share) ||
+      length(median_comparison_central_share) != 1 ||
+      is.na(median_comparison_central_share) || median_comparison_central_share <= 0 ||
+      median_comparison_central_share > 1) {
+    stop("`median_comparison_central_share` must be a number in (0, 1].", call. = FALSE)
   }
   if (!is.numeric(min_prevalence_events) || length(min_prevalence_events) != 1 ||
       is.na(min_prevalence_events) || min_prevalence_events < 1) {
@@ -387,7 +406,8 @@ bayome <- function(input_data,
                 sum(ok_prev | ok_abun), sum(ok_prev), sum(ok_abun)))
     control <- list(num.threads = paste0(cores, ":1"), int_strategy = int_strategy,
                     vb_tol = 0.01, vb_max_iter = 10, residual_t = residual_t,
-                    inla_args = inla_args, say = say, say_detail = say_detail)
+                    inla_args = inla_args, say = say, say_detail = say_detail,
+                    central_share = median_comparison_central_share)
     jf <- tryCatch(
       .bm_fit_joint(features, ok_prev, ok_abun, model, design, prior, model_type,
                     exposure_cols,
@@ -449,6 +469,7 @@ bayome <- function(input_data,
         standardize = standardize, prior = prior, model_type = model_type,
         exposure = exposure, int_strategy = int_strategy, residual_t = residual_t,
         median_comparison_abundance = median_comparison_abundance,
+        median_comparison_central_share = median_comparison_central_share,
         median_comparison_prevalence = median_comparison_prevalence,
         median_comparison_abundance_threshold = median_comparison_abundance_threshold,
         median_comparison_prevalence_threshold = median_comparison_prevalence_threshold,

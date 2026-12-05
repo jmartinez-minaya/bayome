@@ -185,8 +185,11 @@ coefficient with its **median across features** instead of with zero
 (`median_comparison_abundance = TRUE`, the default).
 
 bayome uses a robust reference of the same kind: for each coefficient, the
-**mean of the central 20% of features**, those whose posterior means are
-closest to the median. The difference
+**mean of the central 50% of features**, those whose posterior means are
+closest to the median (`median_comparison_central_share`). The share
+matters when the coefficients are skewed across features: wider shares move
+the reference towards the mean and change which features differ from it,
+so it is worth checking a few values. The difference
 
 δ<sub>j</sub> = β<sub>j</sub> − mean of β over the central features
 
@@ -314,7 +317,8 @@ Bayesian settings:
 
 Median comparison: `median_comparison_abundance`,
 `median_comparison_prevalence`, `median_comparison_abundance_threshold`,
-`median_comparison_prevalence_threshold` and `subtract_median`.
+`median_comparison_prevalence_threshold`, `subtract_median` and, specific to
+bayome, `median_comparison_central_share`.
 
 Other MaAsLin3 arguments, such as `evaluate_only`, plotting or `augment`, are
 accepted but ignored, with a warning.

@@ -425,7 +425,8 @@
         if (is_exp[k] && estimate_link) W_scaled <- .bm_lincombs(g, length(jj), terms[1:2])
       }
       st <- .bm_coef_results(g, W, compare[[part]], subtract_median,
-                             threshold = threshold[[part]], df = df, W_scaled = W_scaled)
+                             threshold = threshold[[part]], df = df, W_scaled = W_scaled,
+                             central_share = control$central_share)
       out[[length(out) + 1]] <- data.frame(
         feature = feats[take], metadata = info$metadata[k], value = info$value[k],
         name = info$name[k], st[, c("coef", "stderr", "lower_95", "upper_95",

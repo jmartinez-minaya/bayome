@@ -66,7 +66,8 @@ test_that("median comparison uses the mean of the central features, exactly", {
   plain <- .bm_coef_results(g, W, compare = FALSE, subtract_median = FALSE)
   expect_equal(plain$null_hypothesis, rep(0, 5))
   expect_equal(plain[, 1:6], .bm_lincomb_summary(g, W))
-  # 20% of five features, but at least two: the two closest to the median
+  # 50% of five features (round(2.5) = 2), at least two: the two closest to
+  # the median
   centre <- order(abs(rank(plain$coef) - 3))[1:2]
   ref <- (W[, centre[1]] + W[, centre[2]]) / 2
   Wd <- W - matrix(ref, nrow(W), 5)
@@ -85,6 +86,19 @@ test_that("median comparison uses the mean of the central features, exactly", {
   # a threshold beyond every delta: no sign is certain
   thr <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE, threshold = 100)
   expect_equal(thr$lfsr, rep(1, 5), tolerance = 1e-8)
+  # central_share: 1 is the mean of all features; small shares keep two
+  all5 <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE,
+                           central_share = 1)
+  expect_equal(unique(all5$null_hypothesis), mean(plain$coef))
+  Wa <- W - matrix(Matrix::rowMeans(W), nrow(W), 5)
+  expect_equal(all5$lfsr, .bm_lincomb_summary(g, Matrix::Matrix(Wa, sparse = TRUE))$lfsr)
+  tiny <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE,
+                           central_share = 0.01)
+  expect_identical(tiny, cmp)
+  three <- .bm_coef_results(g, W, compare = TRUE, subtract_median = FALSE,
+                            central_share = 0.6)
+  expect_equal(unique(three$null_hypothesis),
+               mean(plain$coef[order(abs(rank(plain$coef) - 3))[1:3]]))
   # fewer than three features: compared with zero
   few <- .bm_coef_results(g, W[, 1:2], compare = TRUE, subtract_median = FALSE)
   expect_equal(few[, 1:6], .bm_lincomb_summary(g, W[, 1:2]))

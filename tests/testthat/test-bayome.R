@@ -45,6 +45,12 @@ test_that("arguments are checked", {
   expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis, verbosity = "loud"),
                "verbosity")
   expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis,
+                      median_comparison_central_share = 0, verbosity = "quiet"),
+               "median_comparison_central_share")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis,
+                      median_comparison_central_share = 1.5, verbosity = "quiet"),
+               "median_comparison_central_share")
+  expect_error(bayome(s$counts, s$meta, formula = ~ diagnosis,
                       inla_args = list(num.threads = 4), verbosity = "quiet"), "cores")
 })
 
