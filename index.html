@@ -266,8 +266,16 @@
 <td>Normal(0, 2.5²), fixed (set with <code>bm_prior(fixed_sd_prevalence = )</code>)</td>
 </tr>
 <tr>
-<td>Unpooled per-feature effects (adjustment in types <code>"0"</code>–<code>"I"</code>, <em>e</em> in <code>"0"</code>–<code>"II"</code> and <code>"V"</code>)</td>
-<td>Normal(0, 2.5²), fixed (set with <code>bm_prior(adjustment_sd = )</code>)</td>
+<td>Unpooled per-feature effects, prevalence (adjustment in types <code>"0"</code>–<code>"I"</code>)</td>
+<td>Normal(0, 2.5²) on the log-odds scale, fixed (set with <code>bm_prior(adjustment_sd_prevalence = )</code>)</td>
+</tr>
+<tr>
+<td>Unpooled per-feature effects, abundance (adjustment in types <code>"0"</code>–<code>"I"</code>, <em>e</em> in <code>"0"</code>–<code>"II"</code> and <code>"V"</code>)</td>
+<td>Normal(0, 2.5²) on the log<sub>2</sub> scale, fixed (set with <code>bm_prior(adjustment_sd_abundance = )</code>; <code>adjustment_sd</code> sets both)</td>
+</tr>
+<tr>
+<td>Prevalence intercept per feature</td>
+<td>Normal(0, 5²) (set with <code>bm_prior(intercept_sd_prevalence = )</code>)</td>
 </tr>
 <tr>
 <td>SDs of pooled effects and of random effects</td>

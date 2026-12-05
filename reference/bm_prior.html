@@ -57,6 +57,8 @@ P(sd &amp;gt; u) = alpha. Fixed effects get Gaussian priors with mean 0."><meta 
 <span>  fixed_sd_prevalence <span class="op">=</span> <span class="fl">2.5</span>,</span>
 <span>  fixed_sd_abundance <span class="op">=</span> <span class="fl">10</span>,</span>
 <span>  adjustment_sd <span class="op">=</span> <span class="fl">2.5</span>,</span>
+<span>  adjustment_sd_prevalence <span class="op">=</span> <span class="va">adjustment_sd</span>,</span>
+<span>  adjustment_sd_abundance <span class="op">=</span> <span class="va">adjustment_sd</span>,</span>
 <span>  residual <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -119,12 +121,29 @@ present in every case).</p></dd>
 
 
 <dt id="arg-adjustment-sd">adjustment_sd<a class="anchor" aria-label="anchor" href="#arg-adjustment-sd"></a></dt>
-<dd><p>Prior standard deviation, in both parts (log-odds
-for prevalence, log2 for abundance), of the per-feature effects that
-are not pooled: adjustment effects in model types <code>"0"</code> and <code>"I"</code>, and
-abundance deviations of the exposure in types <code>"0"</code>, <code>"I"</code>, <code>"II"</code> and
-<code>"V"</code>. The default, 2.5, is weakly informative for standardised
-covariates.</p></dd>
+<dd><p>Prior standard deviation of the per-feature effects
+that are not pooled, in both parts: a shortcut that sets
+<code>adjustment_sd_prevalence</code> and <code>adjustment_sd_abundance</code> together. The
+default, 2.5, is weakly informative for standardised covariates.</p></dd>
+
+
+<dt id="arg-adjustment-sd-prevalence">adjustment_sd_prevalence<a class="anchor" aria-label="anchor" href="#arg-adjustment-sd-prevalence"></a></dt>
+<dd><p>Prior standard deviation, on the log-odds
+scale, of the per-feature adjustment effects of the prevalence part in
+model types <code>"0"</code> and <code>"I"</code> (not pooled). Default: <code>adjustment_sd</code>. Keep
+it moderate (about 2.5, as Gelman et al. 2008): with a flat prior, a
+feature with almost no absences can be quasi-separated by an adjustment
+covariate with an extreme value in one sample.</p></dd>
+
+
+<dt id="arg-adjustment-sd-abundance">adjustment_sd_abundance<a class="anchor" aria-label="anchor" href="#arg-adjustment-sd-abundance"></a></dt>
+<dd><p>Prior standard deviation, on the log2
+scale, of the per-feature effects of the abundance part that are not
+pooled: adjustment effects in model types <code>"0"</code> and <code>"I"</code>, and
+deviations of the exposure effect (<code>e_jk</code>) in types <code>"0"</code>, <code>"I"</code>,
+<code>"II"</code> and <code>"V"</code>. Default: <code>adjustment_sd</code>. A larger value (for example
+10) removes the shrinkage of large effects in features with few
+non-zero samples, without loosening the prevalence part.</p></dd>
 
 
 <dt id="arg-residual">residual<a class="anchor" aria-label="anchor" href="#arg-residual"></a></dt>
@@ -147,9 +166,10 @@ variance towards <code>s0_2</code>.</p></li>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>bm_prior</code>: a list with <code>hyper</code> (the <code>hyper</code>
-lists passed to INLA's <code>f()</code>), <code>fixed</code> (prior precisions for the
-<code>prevalence</code> and <code>abundance</code> parts and for the unpooled per-feature
-effects, <code>adjustment</code>) and <code>residual</code> (<code>NULL</code> or <code>c(d0 = , s0_2 = )</code>).</p>
+lists passed to INLA's <code>f()</code>), <code>fixed</code> (prior precisions of the common
+effects of the <code>prevalence</code> and <code>abundance</code> parts and of the unpooled
+per-feature effects of each part, <code>adjustment_prevalence</code> and
+<code>adjustment_abundance</code>) and <code>residual</code> (<code>NULL</code> or <code>c(d0 = , s0_2 = )</code>).</p>
     </div>
     <div class="section level2">
     <h2 id="author">Author<a class="anchor" aria-label="anchor" href="#author"></a></h2>
@@ -208,7 +228,10 @@ effects, <code>adjustment</code>) and <code>residual</code> (<code>NULL</code> o
 <span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$abundance</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.01</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment_prevalence</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment_abundance</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
@@ -267,7 +290,10 @@ effects, <code>adjustment</code>) and <code>residual</code> (<code>NULL</code> o
 <span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$abundance</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.01</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment_prevalence</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $fixed$adjustment_abundance</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> [1] 0.16</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>

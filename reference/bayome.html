@@ -174,7 +174,8 @@ coefficient <code>k</code>, the effects are <code>beta^P_jk = mu^P_k + u^P_jk</c
 <code>"0"</code> to <code>"IV"</code> are nested, each adding one way of sharing information
 across features to the previous one:</p><ul><li><p><code>"0"</code>: nothing shared, as one model per feature (MaAsLin3's model,
 fitted the Bayesian way). Exposure deviations and adjustment effects
-get a fixed <code>N(0, adjustment_sd^2)</code> prior, <code>lambda = 0</code>, and each
+get fixed normal priors (<code>adjustment_sd_prevalence</code> and
+<code>adjustment_sd_abundance</code> in <code><a href="bm_prior.html">bm_prior()</a></code>), <code>lambda = 0</code>, and each
 feature its own residual variance. The t correction then uses <code>n_j - p</code>
 degrees of freedom (<code>p</code>: columns of the design), so the abundance part
 needs at least <code>p + 3</code> non-zero samples.</p></li>

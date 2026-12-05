@@ -16,6 +16,8 @@ bm_prior(
   fixed_sd_prevalence = 2.5,
   fixed_sd_abundance = 10,
   adjustment_sd = 2.5,
+  adjustment_sd_prevalence = adjustment_sd,
+  adjustment_sd_abundance = adjustment_sd,
   residual = NULL
 )
 ```
@@ -78,11 +80,29 @@ bm_prior(
 
 - adjustment_sd:
 
-  Prior standard deviation, in both parts (log-odds for prevalence, log2
-  for abundance), of the per-feature effects that are not pooled:
-  adjustment effects in model types `"0"` and `"I"`, and abundance
-  deviations of the exposure in types `"0"`, `"I"`, `"II"` and `"V"`.
-  The default, 2.5, is weakly informative for standardised covariates.
+  Prior standard deviation of the per-feature effects that are not
+  pooled, in both parts: a shortcut that sets `adjustment_sd_prevalence`
+  and `adjustment_sd_abundance` together. The default, 2.5, is weakly
+  informative for standardised covariates.
+
+- adjustment_sd_prevalence:
+
+  Prior standard deviation, on the log-odds scale, of the per-feature
+  adjustment effects of the prevalence part in model types `"0"` and
+  `"I"` (not pooled). Default: `adjustment_sd`. Keep it moderate (about
+  2.5, as Gelman et al. 2008): with a flat prior, a feature with almost
+  no absences can be quasi-separated by an adjustment covariate with an
+  extreme value in one sample.
+
+- adjustment_sd_abundance:
+
+  Prior standard deviation, on the log2 scale, of the per-feature
+  effects of the abundance part that are not pooled: adjustment effects
+  in model types `"0"` and `"I"`, and deviations of the exposure effect
+  (`e_jk`) in types `"0"`, `"I"`, `"II"` and `"V"`. Default:
+  `adjustment_sd`. A larger value (for example 10) removes the shrinkage
+  of large effects in features with few non-zero samples, without
+  loosening the prevalence part.
 
 - residual:
 
@@ -106,9 +126,10 @@ bm_prior(
 ## Value
 
 An object of class `bm_prior`: a list with `hyper` (the `hyper` lists
-passed to INLA's `f()`), `fixed` (prior precisions for the `prevalence`
-and `abundance` parts and for the unpooled per-feature effects,
-`adjustment`) and `residual` (`NULL` or `c(d0 = , s0_2 = )`).
+passed to INLA's `f()`), `fixed` (prior precisions of the common effects
+of the `prevalence` and `abundance` parts and of the unpooled
+per-feature effects of each part, `adjustment_prevalence` and
+`adjustment_abundance`) and `residual` (`NULL` or `c(d0 = , s0_2 = )`).
 
 ## Author
 
@@ -167,7 +188,10 @@ bm_prior(random = c(0.5, 0.01))
 #> $fixed$abundance
 #> [1] 0.01
 #> 
-#> $fixed$adjustment
+#> $fixed$adjustment_prevalence
+#> [1] 0.16
+#> 
+#> $fixed$adjustment_abundance
 #> [1] 0.16
 #> 
 #> 
@@ -226,7 +250,10 @@ bm_prior(residual = c(3, 1))
 #> $fixed$abundance
 #> [1] 0.01
 #> 
-#> $fixed$adjustment
+#> $fixed$adjustment_prevalence
+#> [1] 0.16
+#> 
+#> $fixed$adjustment_abundance
 #> [1] 0.16
 #> 
 #> 

@@ -386,7 +386,10 @@ pr$fixed
 #> $abundance
 #> [1] 0.01
 #> 
-#> $adjustment
+#> $adjustment_prevalence
+#> [1] 0.16
+#> 
+#> $adjustment_abundance
 #> [1] 0.16
 ```
 

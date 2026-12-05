@@ -41,6 +41,14 @@
   intercept its posterior was far from Gaussian and INLA’s fit failed.
   `intercept_sd_prevalence = Inf` restores the free intercept.
 
+- The prior sd of the unpooled per-feature effects is set per part:
+  `bm_prior(adjustment_sd_prevalence = , adjustment_sd_abundance = )`
+  (log-odds and log2 scales). `adjustment_sd` still sets both. Raising
+  it to remove the shrinkage of abundance effects (for example to 10) no
+  longer flattens the prior of the adjustment effects in the logistic
+  part, which let features with almost no absences become
+  quasi-separated again.
+
 - The prevalence part needs at least `min_prevalence_events` (default 3)
   presences and as many absences. Features with fewer keep their
   abundance part, without the link, and get an `error` in the prevalence

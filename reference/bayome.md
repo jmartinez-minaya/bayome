@@ -136,10 +136,13 @@ bayome(
 
   - `"0"`: nothing shared, as one model per feature (MaAsLin3's model,
     fitted the Bayesian way). Exposure deviations and adjustment effects
-    get a fixed `N(0, adjustment_sd^2)` prior, `lambda = 0`, and each
-    feature its own residual variance. The t correction then uses
-    `n_j - p` degrees of freedom (`p`: columns of the design), so the
-    abundance part needs at least `p + 3` non-zero samples.
+    get fixed normal priors (`adjustment_sd_prevalence` and
+    `adjustment_sd_abundance` in
+    [`bm_prior()`](https://jmartinez-minaya.github.io/bayome/reference/bm_prior.md)),
+    `lambda = 0`, and each feature its own residual variance. The t
+    correction then uses `n_j - p` degrees of freedom (`p`: columns of
+    the design), so the abundance part needs at least `p + 3` non-zero
+    samples.
 
   - `"I"`: + residual variances moderated across features, as in limma
     (`d0`, `s0^2`; see `residual_t`).
