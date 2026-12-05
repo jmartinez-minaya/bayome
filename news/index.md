@@ -16,11 +16,18 @@
   a Student-t correction for their uncertainty (`residual_t = TRUE`).
 
 - Abundance effects are compared with a robust reference, the mean of
-  the central 20% of features (compositional correction, as MaAsLin3’s
-  median comparison). It is computed exactly from INLA’s Gaussian
+  the central features (compositional correction, as MaAsLin3’s median
+  comparison). It is computed exactly from INLA’s Gaussian
   approximation, without sampling, so results are reproducible and small
   `lfsr` values keep their resolution. This replaces the median over
   posterior draws and the `n_draws` argument.
+
+- The share of central features in the reference is an argument,
+  `median_comparison_central_share`, with default 0.5 (it was fixed at
+  0.2). With 20% the reference was noisier, and its uncertainty widened
+  the intervals of precise features. The number of associations can
+  depend strongly on the share when the coefficients are skewed across
+  features, so it is worth checking a few values.
 
 - Associations are selected by Benjamini-Hochberg on `2 * lfsr`,
   separately for each coefficient and model part.

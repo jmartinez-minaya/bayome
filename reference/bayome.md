@@ -38,6 +38,7 @@ bayome(
   median_comparison_prevalence = FALSE,
   median_comparison_abundance_threshold = 0,
   median_comparison_prevalence_threshold = 0,
+  median_comparison_central_share = 0.5,
   subtract_median = FALSE,
   save_models = FALSE,
   cores = 1,
@@ -224,6 +225,17 @@ bayome(
   `lfsr = min(P(delta <= t), P(delta >= -t))` where
   `delta = coef - reference`.
 
+- median_comparison_central_share:
+
+  Share of features averaged into the reference of the median comparison
+  (default 0.5): the reference is the mean of the coefficients of the
+  features whose posterior means are closest to the median, at least
+  two. Small shares approach the median but give a noisier reference;
+  `1` is the mean of all features. The number of associations can depend
+  strongly on this choice when the coefficients are skewed across
+  features, so it is worth checking a few values (for example 0.2, 0.5
+  and 1); see Details.
+
 - subtract_median:
 
   If `TRUE`, `coef`, `stderr` and the credible interval describe
@@ -315,8 +327,12 @@ As in MaAsLin3, the pipeline is normalise, filter, transform, then fit.
 
 **Median comparison.** For each coefficient (for example `diagnosisCD`),
 each feature is compared with a robust reference, as MaAsLin3 does with
-the median across features: the mean of the central 20% of features
-(those whose posterior means are closest to the median). The difference
+the median across features: the mean of the central 50% of features
+(those whose posterior means are closest to the median;
+`median_comparison_central_share`). The reference stands for "no change
+relative to the other features" and the data do not fix it: when the
+coefficients are skewed across features, wider shares move it towards
+the mean and change which features differ from it. The difference
 `delta = beta - reference` is a linear combination of the latent field,
 so its posterior, including the uncertainty of the reference and its
 covariance with the feature, is computed exactly from INLA's Gaussian

@@ -80,6 +80,7 @@ function name. Bayesian settings are optional extras.</p>
 <span>  median_comparison_prevalence <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  median_comparison_abundance_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  median_comparison_prevalence_threshold <span class="op">=</span> <span class="fl">0</span>,</span>
+<span>  median_comparison_central_share <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  subtract_median <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  save_models <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cores <span class="op">=</span> <span class="fl">1</span>,</span>
@@ -253,6 +254,17 @@ prevalence (as in MaAsLin3); see Details.</p></dd>
 coefficient scale. With threshold <code>t</code>, <code>lfsr = min(P(delta &lt;= t), P(delta &gt;= -t))</code> where <code>delta = coef - reference</code>.</p></dd>
 
 
+<dt id="arg-median-comparison-central-share">median_comparison_central_share<a class="anchor" aria-label="anchor" href="#arg-median-comparison-central-share"></a></dt>
+<dd><p>Share of features averaged into the
+reference of the median comparison (default 0.5): the reference is the
+mean of the coefficients of the features whose posterior means are
+closest to the median, at least two. Small shares approach the median
+but give a noisier reference; <code>1</code> is the mean of all features. The
+number of associations can depend strongly on this choice when the
+coefficients are skewed across features, so it is worth checking a few
+values (for example 0.2, 0.5 and 1); see Details.</p></dd>
+
+
 <dt id="arg-subtract-median">subtract_median<a class="anchor" aria-label="anchor" href="#arg-subtract-median"></a></dt>
 <dd><p>If <code>TRUE</code>, <code>coef</code>, <code>stderr</code> and the credible
 interval describe <code>coef - reference</code> instead of the raw coefficient.</p></dd>
@@ -334,8 +346,12 @@ information is shared across features and between the two parts.</p>
 <p>As in MaAsLin3, the pipeline is normalise, filter, transform, then fit.</p>
 <p><strong>Median comparison.</strong> For each coefficient (for example <code>diagnosisCD</code>),
 each feature is compared with a robust reference, as MaAsLin3 does with
-the median across features: the mean of the central 20% of features
-(those whose posterior means are closest to the median). The difference
+the median across features: the mean of the central 50% of features
+(those whose posterior means are closest to the median;
+<code>median_comparison_central_share</code>). The reference stands for "no change
+relative to the other features" and the data do not fix it: when the
+coefficients are skewed across features, wider shares move it towards
+the mean and change which features differ from it. The difference
 <code>delta = beta - reference</code> is a linear combination of the latent field,
 so its posterior, including the uncertainty of the reference and its
 covariance with the feature, is computed exactly from INLA's Gaussian
