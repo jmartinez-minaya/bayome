@@ -1,0 +1,38 @@
+url: https://jmartinez-minaya.github.io/bayome/
+
+template:
+  bootstrap: 5
+
+navbar:
+  structure:
+    left: [intro, examples, reference, news]
+    right: [search, github]
+  components:
+    examples:
+      text: Examples
+      menu:
+        - text: "HMP2: inflammatory bowel disease"
+          href: articles/hmp2.html
+
+reference:
+  - title: Fitting models
+    contents:
+      - bayome
+      - bm_prior
+  - title: Comparing models
+    contents:
+      - bm_criteria
+  - title: Plots
+    contents:
+      - bm_plot
+      - bm_joint_probabilities
+      - bm_plot_lambda
+      - bm_plot_decomposition
+  - title: Formulas
+    contents:
+      - bm_parse_formula
+      - bm_compose_formula
+      - bm_inla_formula
+  - title: Package
+    contents:
+      - bayome-package

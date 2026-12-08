@@ -1,0 +1,511 @@
+---
+title: "Getting started with bayome"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with bayome}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 5,
+                      eval = requireNamespace("INLA", quietly = TRUE))
+```
+
+This tutorial walks through a complete analysis with bayome, from simulated
+data to answers. The study is small, as many microbiome studies are: 50
+samples and 150 taxa. Because the data are simulated, we know which taxa
+truly change, and can check what each model finds.
+
+The steps are:
+
+1. simulate the data;
+2. model type 0: nothing shared (MaAsLin3's model);
+3. model type I: + moderated residual variances;
+4. model type II: + pooled adjustment effects;
+5. model type IV: + pooled exposure effects and the link `lambda`;
+6. compare the models;
+7. use the model: answer questions, plots.
+
+```{r library}
+library(bayome)
+```
+
+## 1. Simulate the data
+
+The study has a continuous exposure (an inflammation score, for example) and
+four adjustment covariates: age, sex, body mass index (BMI) and recent
+antibiotic use. Each taxon is present or absent in each sample (prevalence)
+and, when present, has an abundance.
+
+- The taxa come in three classes of 50, as in real data: rare (present in
+  about 8–23% of the samples), medium (27–60%) and common (65–92%).
+- 20 taxa change with the score (7 rare, 7 medium, 6 common), in presence
+  *and* abundance and in the same direction: 14 decrease and 6 increase, as
+  in a dysbiosis (taxa disappear from many samples and, where they remain,
+  are less abundant). Effects are per standard deviation of the score,
+  because bayome standardises continuous covariates.
+- The adjustment covariates also affect some taxa: age and sex a little, BMI
+  moderately, antibiotics more strongly and mostly downwards. An affected
+  taxon changes in the same direction in both parts, with a different size
+  in each. BMI is mildly correlated with the score (r ≈ 0.3).
+- Rare taxa also tend to be less abundant when present (baseline prevalence
+  and abundance correlated, r ≈ 0.5). Sequencing is deep (about 50,000
+  reads), so most taxa that are present are detected.
+
+```{r simulate}
+set.seed(1)
+n <- 50                  # samples
+J <- 150                 # taxa
+
+x <- as.numeric(scale(rnorm(n)))                 # the exposure, standardised
+meta <- data.frame(
+  score = round(50 + 10 * x, 2),                 # as it would be recorded
+  age = round(rnorm(n, 50, 12)),
+  sex = factor(sample(c("female", "male"), n, TRUE), levels = c("female", "male")),
+  bmi = round(26 + 4 * (0.3 * x + sqrt(1 - 0.3^2) * rnorm(n)), 1),
+  antibiotics = factor(ifelse(runif(n) < 0.2, "yes", "no"), levels = c("no", "yes")),
+  row.names = sprintf("S%02d", 1:n))
+x <- as.numeric(scale(meta$score))               # exactly what bayome will use
+# the adjustment covariates as bayome will use them: continuous ones
+# standardised, factors as 0/1
+Z <- cbind(age = as.numeric(scale(meta$age)),
+           sex = as.numeric(meta$sex == "male"),
+           bmi = as.numeric(scale(meta$bmi)),
+           antibiotics = as.numeric(meta$antibiotics == "yes"))
+
+# baseline of each taxon
+class <- rep(c("rare", "medium", "common"), each = 50)
+p0 <- c(runif(50, -2.5, -1.2),         # prevalence (logit): rare,
+        runif(50, -1, 0.4),            #                     medium,
+        runif(50, 0.6, 2.5))           #                     common
+# abundance (natural log scale), correlated with the prevalence (r ~ 0.5)
+a0 <- 5 + 0.5 * as.numeric(scale(p0)) + sqrt(1 - 0.5^2) * rnorm(J)
+sigma <- runif(J, 0.4, 0.8)            # residual sd of the abundance
+
+# score effects, per sd of the score: 20 taxa, 14 down and 6 up
+affected <- c(sample(which(class == "rare"), 7),
+              sample(which(class == "medium"), 7),
+              sample(which(class == "common"), 6))
+direction <- sample(rep(c(-1, 1), c(14, 6)))
+eff_prev <- eff_abun <- numeric(J)
+eff_prev[affected] <- direction * runif(20, 0.8, 1.4)    # log-odds
+eff_abun[affected] <- direction * runif(20, 0.5, 1.0)    # log
+
+# adjustment effects (J x 4 in each part): the share of taxa affected and a
+# common effect u per taxon, scaled differently in each part
+eff_adj_prev <- eff_adj_abun <- matrix(0, J, 4, dimnames = list(NULL, colnames(Z)))
+adj_spec <- list(age = c(share = 0.2, mean = 0, sd = 0.3),
+                 sex = c(share = 0.15, mean = 0, sd = 0.3),
+                 bmi = c(share = 0.2, mean = 0, sd = 0.4),
+                 antibiotics = c(share = 0.3, mean = -0.8, sd = 0.5))
+for (v in names(adj_spec)) {
+  sp <- adj_spec[[v]]
+  hit <- runif(J) < sp[["share"]]
+  u <- rnorm(J, sp[["mean"]], sp[["sd"]])
+  eff_adj_prev[hit, v] <- u[hit] * runif(sum(hit), 0.7, 1.3)    # log-odds
+  eff_adj_abun[hit, v] <- u[hit] * runif(sum(hit), 0.4, 0.9)    # log
+}
+adj_prev <- Z %*% t(eff_adj_prev)      # n x J: effect of the covariates, prevalence
+adj_abun <- Z %*% t(eff_adj_abun)      #                                  abundance
+
+# presence, abundance where present, and reads
+present <- sapply(1:J, function(j) rbinom(n, 1, plogis(p0[j] + eff_prev[j] * x + adj_prev[, j])))
+log_abun <- sapply(1:J, function(j) a0[j] + eff_abun[j] * x + adj_abun[, j] +
+                     rnorm(n, 0, sigma[j]))
+weights <- present * exp(log_abun)
+depth <- round(exp(rnorm(n, log(50000), 0.2)))
+counts <- t(sapply(1:n, function(i) rmultinom(1, depth[i], weights[i, ] / sum(weights[i, ]))))
+dimnames(counts) <- list(rownames(meta), sprintf("taxon_%03d", 1:J))
+
+# the truth, on the scales bayome reports (abundance in log2)
+truth <- data.frame(feature = colnames(counts), class = class,
+                    prevalence = eff_prev, abundance = eff_abun / log(2))
+```
+
+A first look: how much information does each taxon have? Many taxa are
+present in only a few samples.
+
+```{r explore}
+counts[1:5, 1:6]
+head(meta)
+n_present <- colSums(counts > 0)
+tapply(n_present, class, summary)
+hist(n_present, breaks = 30, main = NULL,
+     xlab = sprintf("Samples where the taxon is present (of %d)", n))
+```
+
+The model formula, used by every model below, has the exposure first, then
+the adjustment covariates. The call follows MaAsLin3: `exposure` names the
+variable of interest; continuous covariates are standardised, abundances are
+normalised (TSS) and log2-transformed.
+
+```{r formula}
+model_formula <- ~ score + age + sex + bmi + antibiotics
+```
+
+## 2. Model type 0: nothing shared
+
+One model per taxon, as in MaAsLin3, fitted the Bayesian way: all taxa are
+in one INLA call, but they share nothing. Each taxon estimates its own
+effects and its own residual variance. `save_models = TRUE` keeps the INLA
+fit, needed later to compare the models.
+
+```{r fit0}
+fit0 <- bayome(counts, meta, output = NULL, formula = model_formula,
+               exposure = "score", model_type = "0",
+               save_models = TRUE, verbosity = "quiet")
+fit0
+```
+
+There is one row per taxon, coefficient and model part (prevalence or
+abundance). `coef` is the posterior mean, `lower_95` and `upper_95` the 95%
+credible interval, `lfsr` the probability that the sign of the effect is
+wrong. An association is selected when its `lfsr` is at most 0.05 (the
+default `max_significance`). The score effects with the smallest `lfsr`:
+
+```{r res0}
+res0 <- fit0$results[fit0$results$name == "score", ]
+head(res0[order(res0$lfsr), c("feature", "model", "coef", "lower_95", "upper_95",
+                              "lfsr", "N_not_zero")], 10)
+```
+
+Which taxa could not be fitted, and why? A taxon present in every sample has
+no prevalence model. For the abundance part, type 0 estimates the residual
+variance of each taxon from that taxon alone, so it needs enough non-zero
+samples: with six columns in the design (intercept, score, age, sex, bmi,
+antibiotics), at least nine.
+
+```{r errors0}
+table(ifelse(is.na(res0$error), "Fitted", res0$error), res0$model)
+```
+
+## 3. Model type I: + moderated residual variances
+
+The residual variances of the abundance part are shrunk towards a common
+value, as in limma. The effects are still estimated taxon by taxon, but taxa
+with as few as three non-zero samples now have an abundance model.
+
+```{r fit1, fig.height = 7}
+fit1 <- bayome(counts, meta, output = NULL, formula = model_formula,
+               exposure = "score", model_type = "I",
+               save_models = TRUE, verbosity = "quiet")
+bm_plot_summary(fit1)
+```
+
+The summary plot shows the top taxa for the exposure: the exposure on the left, with
+intervals, filled when selected; the adjustment covariates in the heatmap on
+the right.
+
+## 4. Model type II: + pooled adjustment effects
+
+The effects of each adjustment covariate (age, sex, bmi, antibiotics) share
+a common prior around a common effect, in each part: taxa with little data
+borrow from the others. The score effects are still taxon by taxon.
+
+```{r fit2}
+fit2 <- bayome(counts, meta, output = NULL, formula = model_formula,
+               exposure = "score", model_type = "II",
+               save_models = TRUE, verbosity = "quiet")
+fit2
+```
+
+The new hyperparameters are the spread of each adjustment effect in each
+part, as precisions: a large precision means that the effects were pulled
+close to their common value.
+
+```{r hyper2}
+fit2$fits$joint$summary.hyperpar[, c("mean", "0.025quant", "0.975quant")]
+```
+
+## 5. Model type IV: + pooled exposure effects and the link `lambda`
+
+This is the default model. On top of type II, the score effects are pooled
+across taxa, and the abundance effect of each taxon is linked to its
+prevalence effect:
+
+$$\beta^A_j = \mu^A + \lambda\, u^P_j + e_j,$$
+
+where $u^P_j$ is the deviation of the prevalence effect of taxon $j$ from
+the common prevalence effect, and one $\lambda$ is estimated from all taxa.
+A taxon with few non-zero samples then borrows its abundance effect from its
+prevalence effect.
+
+```{r fit4}
+fit4 <- bayome(counts, meta, output = NULL, formula = model_formula,
+               exposure = "score", model_type = "IV",
+               save_models = TRUE, verbosity = "quiet")
+fit4
+```
+
+`lambda > 0`: taxa that become less frequent also become less abundant when
+present.
+
+```{r lambda}
+fit4$lambda
+```
+
+All hyperparameters: `lambda`, the spread of the score effects and of the
+adjustment effects.
+
+```{r hyper4}
+fit4$fits$joint$summary.hyperpar[, c("mean", "0.025quant", "0.975quant")]
+```
+
+## 6. Compare the models
+
+### Predictive criteria
+
+`bm_compare()` puts the fits side by side with DIC, WAIC and LCPO (minus the
+mean leave-one-out log predictive density), for each part; smaller is better
+for all three. They are computed from the saved fits, at no extra fitting
+cost. Each part is compared on the taxa that all models fitted; `dDIC`,
+`dWAIC` and `dLCPO` are the differences from the best model of each part.
+
+```{r criteria}
+cmp <- bm_compare("0" = fit0, I = fit1, II = fit2, IV = fit4)
+cmp[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
+```
+
+Type 0 fits fewer taxa in the abundance part, so the comparison above uses
+only those. Without type 0, types I, II and IV are compared on all the taxa
+they fit:
+
+```{r criteria2}
+cmp2 <- bm_compare(I = fit1, II = fit2, IV = fit4)
+cmp2[, c("model", "part", "features", "DIC", "WAIC", "LCPO", "dDIC", "dWAIC", "dLCPO")]
+```
+
+### What each model found
+
+With simulated data we can also count, for each model and part, how many of
+the true associations are found at `lfsr <= 0.05`, how many of the
+selected ones are false, and how many true associations are among the top
+`k` of the `lfsr` ranking (`k` = the number of true ones).
+
+```{r found}
+fits <- list("0" = fit0, I = fit1, II = fit2, IV = fit4)
+found <- do.call(rbind, lapply(names(fits), function(ty) {
+  r <- fits[[ty]]$results
+  r <- merge(r[r$name == "score" & is.na(r$error), ], truth, by = "feature")
+  r$true_effect <- ifelse(r$model == "prevalence", r$prevalence, r$abundance)
+  do.call(rbind, lapply(split(r, r$model), function(d) {
+    real <- d$true_effect != 0
+    sel <- d$lfsr <= 0.05
+    k <- sum(real)
+    data.frame(type = ty, part = d$model[1], true = k,
+               found = sum(sel), true_found = sum(sel & real),
+               false_found = sum(sel & !real),
+               best_ranked = sum(real[order(d$lfsr)][1:k]))
+  }))
+}))
+found <- found[order(found$part, found$type), ]
+rownames(found) <- NULL
+found
+```
+
+The true associations found, by prevalence class of the taxon (found / true
+associations in the taxa that the model could fit):
+
+```{r by-class}
+by_class <- do.call(rbind, lapply(names(fits), function(ty) {
+  r <- fits[[ty]]$results
+  r <- merge(r[r$name == "score" & is.na(r$error), ], truth, by = "feature")
+  r <- r[ifelse(r$model == "prevalence", r$prevalence, r$abundance) != 0, ]
+  data.frame(type = ty, part = r$model, class = r$class,
+             found = r$lfsr <= 0.05)
+}))
+by_class$class <- factor(by_class$class, c("rare", "medium", "common"))
+noquote(with(by_class, tapply(found, list(paste(part, type), class),
+                              function(x) sprintf("%d/%d", sum(x), length(x)))))
+```
+
+Type IV is the best model by DIC, WAIC and LCPO, and it is the one that
+uses all the information in the data: the moderated variances, the pooled
+adjustment and exposure effects and the link between the two parts. Sharing
+pays off most in the prevalence part, where each sample only says whether
+the taxon is there: through the link, the prevalence effects borrow from the
+abundance data, and type IV finds many more of the true associations, in
+rare, medium and common taxa. We use it from here on.
+
+## 7. Use the model
+
+Suppose this were a real study. These are the score effects of the taxa
+fitted by type IV:
+
+```{r ok4}
+ok4 <- fit4$results[fit4$results$name == "score" & is.na(fit4$results$error), ]
+```
+
+**Q1. Which taxa are associated with the score?**
+
+```{r q1}
+sig <- ok4[ok4$lfsr <= 0.05, ]
+sig[order(sig$model, sig$lfsr), c("feature", "model", "coef", "lower_95", "upper_95",
+                                  "lfsr")]
+```
+
+**Q2. In which direction?** `prob_positive` is the posterior probability
+that the effect is above the reference.
+
+```{r q2}
+table(direction = ifelse(sig$prob_positive > 0.5, "up with the score",
+                         "down with the score"),
+      part = sig$model)
+```
+
+**Q3. Which taxa change in presence *and* abundance?**
+
+```{r q3}
+intersect(sig$feature[sig$model == "prevalence"], sig$feature[sig$model == "abundance"])
+```
+
+**Q4. Which taxa change in at least one part?** `lfsr_joint`, the smaller
+`lfsr` of the two parts, combines both.
+
+```{r q4}
+unique(ok4$feature[ok4$lfsr_joint <= 0.05])
+```
+
+**Q5. How much do they change?** Per standard deviation of the score (10
+points here). Abundance effects are on the log2 scale, compared with the
+reference of the central taxa (`null_hypothesis`, compositional correction):
+the fold change is `2^(coef - null_hypothesis)`. Prevalence effects are on
+the log-odds scale: the odds ratio is `exp(coef)`.
+
+```{r q5}
+size <- sig
+is_abun <- size$model == "abundance"
+to_ratio <- function(v) ifelse(is_abun, 2^(v - size$null_hypothesis), exp(v))
+size$ratio <- round(to_ratio(size$coef), 2)
+size$ratio_lower <- round(to_ratio(size$lower_95), 2)
+size$ratio_upper <- round(to_ratio(size$upper_95), 2)
+size$ratio_type <- ifelse(is_abun, "fold change", "odds ratio")
+size[order(size$model, size$ratio),
+     c("feature", "model", "ratio_type", "ratio", "ratio_lower", "ratio_upper")]
+```
+
+**Q6. Which taxa should we validate first?** The ranking by `lfsr`,
+smallest first, whether selected or not.
+
+```{r q6}
+head(ok4[order(ok4$lfsr), c("feature", "model", "coef", "lfsr", "lfsr_joint")], 10)
+```
+
+**Q7. How likely is a large change?** The posterior probability that the
+abundance changes more than two-fold per standard deviation of the score
+(|log2 effect| > 1), with the normal approximation of the posterior.
+
+```{r q7}
+ab4 <- ok4[ok4$model == "abundance", ]
+delta <- ab4$coef - ab4$null_hypothesis
+ab4$p_two_fold <- round(pnorm(-1, delta, ab4$stderr) + 1 - pnorm(1, delta, ab4$stderr), 3)
+head(ab4[order(-ab4$p_two_fold), c("feature", "coef", "stderr", "p_two_fold")], 10)
+```
+
+**Q8. Do prevalence and abundance change together?** The posterior of
+`lambda` against its prior N(0, 1) answers it for all taxa at once, with
+P(`lambda` > 0 | data):
+
+```{r q8-lambda, fig.height = 4}
+bm_plot_lambda(fit4)
+```
+
+Type II estimates the two parts of each taxon apart, so it gives an
+independent check: when most taxa fall in the concordant quadrants (both up
+or both down), prevalence and abundance do change together in these data.
+
+```{r q8-link}
+bm_plot_link(fit2, "score")
+```
+
+The probability map places each taxon by the posterior probability that its
+effect is positive in prevalence (x) and in abundance (y), coloured by
+pattern:
+
+```{r q8-map, fig.height = 6}
+bm_plot_probability_map(fit4, "score")
+```
+
+The joint posterior of both effects of each taxon gives the probability of
+each sign pattern, for example P(prevalence effect > 0, abundance effect > 0
+| data):
+
+```{r q8-joint}
+jp4 <- bm_joint_probabilities(fit4, "score")
+head(jp4[order(-jp4$p_pattern),
+         c("feature", "mean_prevalence", "mean_abundance", "cor", "pattern", "p_pattern")], 10)
+```
+
+Three contrasting taxa: `taxon_079` (clearly up), `taxon_060` (clearly down)
+and `taxon_024`, a rare taxon with three non-zero samples whose posterior
+spans the four quadrants. The ellipses are tilted because the link
+correlates the two effects.
+
+```{r q8-joint-plot, fig.height = 6}
+three <- c("taxon_079", "taxon_060", "taxon_024")
+bm_plot_joint_posterior(fit4, "score", features = three)
+```
+
+**Q9. Where does each abundance effect come from?** Each abundance effect
+splits into the common effect, the part shared with the prevalence effect of
+the taxon through `lambda` (`lambda * u^P`) and the part that comes from its
+own abundance data.
+
+```{r q9, fig.height = 6}
+bm_plot_decomposition(fit4, "score")
+head(fit4$decomposition[order(abs(fit4$decomposition$shared), decreasing = TRUE), ], 10)
+```
+
+### More plots
+
+Every plot function takes the fit (or its results table) and returns a
+ggplot object. The overview: the exposure with intervals on the left, the
+adjustment covariates as a heatmap on the right.
+
+```{r plot-summary, fig.height = 7}
+bm_plot_summary(fit4, n_top = 25)
+```
+
+One coefficient in both parts:
+
+```{r plot-effects, fig.height = 6}
+bm_plot_effects(fit4, "score", n_top = 20)
+```
+
+The data behind the strongest association: the score in samples where the
+taxon is present or absent, and its abundance against the score.
+
+```{r plot-association}
+top <- sig$feature[which.min(sig$lfsr)]
+bm_plot_association(fit4, top, "score")
+```
+
+The same taxon in every model: how sharing information moves the estimate.
+
+```{r one-taxon}
+do.call(rbind, lapply(names(fits), function(ty) {
+  r <- fits[[ty]]$results
+  r <- r[r$feature == top & r$name == "score",
+         c("model", "coef", "lower_95", "upper_95", "lfsr")]
+  cbind(type = ty, r)
+}))
+```
+
+## Reporting
+
+A short checklist for a paper:
+
+- the model type, the exposure and the adjustment covariates;
+- the criteria used to choose the model (DIC, WAIC, LCPO);
+- the estimated `lambda`, with P(`lambda` > 0 | data);
+- the number of taxa fitted in each part, and why the others were not;
+- the selection rule: lfsr ≤ 0.05 (sign errors; Stephens, 2017), for each
+  coefficient and part;
+- for each selected taxon: the part, the direction, the effect with its 95%
+  credible interval and the `lfsr`;
+- the priors, if changed with `bm_prior()`.
+
+See `?bayome` for all the model types and the [HMP2
+example](articles/hmp2.html) for a larger, real data set.
